@@ -121,6 +121,7 @@ for /l %%N in (1,1,!NL!) do (
           if !cz!==0 if /i "!c!"=="e" (set "tok=!tok!e" & set "st=10" & set cz=1)
           if !cz!==0 (
             for /f "tokens=* delims=0" %%Z in ("!tok!") do set "tok=%%Z"
+            if not defined tok set "tok=0"
             set /a nt+=1
             set "TK!nt!=N"
             set "TV!nt!=!tok!"
