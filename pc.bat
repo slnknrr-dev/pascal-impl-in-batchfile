@@ -966,8 +966,8 @@ set /a dp+=1
   if "!tk!"=="K" (
     if "!tv!"=="begin" (call :compound) else if "!tv!"=="if" (call :s_if) else if "!tv!"=="while" (call :s_while) else if "!tv!"=="repeat" (call :s_repeat) else if "!tv!"=="for" (call :s_for) else if "!tv!"=="case" (call :s_case) else if "!tv!"=="with" (call :s_with) else if "!tv!"=="goto" (
       call :err "goto is not supported"
-    )
-  ) else if "!tk!"=="I" (call :s_ident)
+    ) else echo(rem.
+  ) else if "!tk!"=="I" (call :s_ident) else echo(rem.
   set "tmpn=!sv%dp%!"
   set /a dp-=1
   exit /b 0
@@ -1170,7 +1170,10 @@ set /a dp+=1
     set /a cn%dp%+=1
     if "!tk!!tv!"=="O;" %ADV%
   )
-  if "!tk!!tv!"=="Kelse" set "tk=Iotherwise"
+  if "!tk!!tv!"=="Kelse" (
+    set "tk=I"
+    set "tv=otherwise"
+  )
   if /i "!tk!!tv!"=="Iotherwise" (
     %ADV%
     call :stmtlist
@@ -1241,9 +1244,23 @@ set /a dp+=1
     for %%S in (!if%dp%!) do if not "!YR%%S!"=="0" call :pop
   ) else (
     call :desig
+    set "an%dp%=!dn!"
+    set "ad%dp%=!dd!"
+    set "at%dp%=!dt!"
+    set "ak%dp%=!dk!"
+    set "ab%dp%=!sbn!"
+    set "ae%dp%=!sbd!"
+    set "ai%dp%=!sbi!"
     if not "!tk!!tv!"=="O:=" call :err "':=' expected but '!tv!' found"
     %ADV%
     call :expr
+    set "dn=!an%dp%!"
+    set "dd=!ad%dp%!"
+    set "dt=!at%dp%!"
+    set "dk=!ak%dp%!"
+    set "sbn=!ab%dp%!"
+    set "sbd=!ae%dp%!"
+    set "sbi=!ai%dp%!"
     call :assign
   )
   if "!ik%dp%!"=="T" call :err "type name in statement position"
@@ -1817,103 +1834,111 @@ rem ===========================================================================
 :desig
 set /a dp+=1
 (
-  set "dk=v"
+  set "dk%dp%=v"
   set "dg%dp%=!tv!"
   call :withfield !tv!
   if defined wf (
     for %%W in (!wf!) do (
-      set "dn=!WSN%%W!"
-      set "dd=!WSD%%W!"
+      set "dn%dp%=!WSN%%W!"
+      set "dd%dp%=!WSD%%W!"
       set "dr%dp%=!WST%%W!"
     )
-    for %%T in (!dr%dp%!) do for %%F in (!dg%dp%!) do set "dt=!TF%%T_%%F!"
-    if "!dd!"=="0" (set "dn=!dn!_!dg%dp%!") else (
+    for %%T in (!dr%dp%!) do for %%F in (!dg%dp%!) do set "dt%dp%=!TF%%T_%%F!"
+    if "!dd%dp%!"=="0" (set "dn%dp%=!dn%dp%!_!dg%dp%!") else (
       %TMP%
-      echo(set "!tn!=!@B!!dn!!@B!_!dg%dp%!"
-      set "dn=!tn!"
+      echo(set "!tn!=!@B!!dn%dp%!!@B!_!dg%dp%!"
+      set "dn%dp%=!tn!"
     )
   ) else (
     call :lookup !tv!
     if not defined fs call :err "unknown identifier '!tv!'"
     for %%S in (!fs!) do (
-      set "dk%dp%=!YK%%S!"
-      set "dt=!YT%%S!"
+      set "dy%dp%=!YK%%S!"
+      set "dt%dp%=!YT%%S!"
       set "dl%dp%=!YL%%S!"
     )
-    if "!dk%dp%!"=="F" (
+    if "!dy%dp%!"=="F" (
       for %%S in (!fs!) do set /a "dl%dp%=YL%%S+1"
       call :pfx !dl%dp%!
-      set "dn=!px!$r"
-      for %%S in (!fs!) do set "dt=!YR%%S!"
-      set "dd=0"
+      set "dn%dp%=!px!$r"
+      for %%S in (!fs!) do set "dt%dp%=!YR%%S!"
+      set "dd%dp%=0"
     ) else (
-      if not "!dk%dp%!"=="V" if not "!dk%dp%!"=="P" call :err "variable expected but '!tv!' found"
+      if not "!dy%dp%!"=="V" if not "!dy%dp%!"=="P" call :err "variable expected but '!tv!' found"
       call :pfx !dl%dp%!
-      set "dn=!px!!dg%dp%!"
-      set "dd=0"
-      if "!dk%dp%!"=="P" set "dd=1"
+      set "dn%dp%=!px!!dg%dp%!"
+      set "dd%dp%=0"
+      if "!dy%dp%!"=="P" set "dd%dp%=1"
     )
   )
   %ADV%
-  for /l %%_ in (1,1,16) do if "!dk!"=="v" (
-    for %%C in (!dt!) do set "dc%dp%=!TC%%C!"
+  for /l %%_ in (1,1,16) do if "!dk%dp%!"=="v" (
+    for %%C in (!dt%dp%!) do set "dc%dp%=!TC%%C!"
     if "!tk!!tv!"=="O[" (
       if "!dc%dp%!"=="S" (
         %ADV%
         call :expr
         call :pop
         call :ifop
-        set "sbi=!io!"
-        set "sbn=!dn!"
-        set "sbd=!dd!"
-        set "dk=c"
-        set "dt=3"
+        set "si%dp%=!io!"
+        set "dk%dp%=c"
         %ADV%
       ) else (
         for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O]" (
           %ADV%
           call :expr
           call :pop
-          for %%C in (!dt!) do set "dlo%dp%=!TLO%%C!"
+          for %%C in (!dt%dp%!) do set "dlo%dp%=!TLO%%C!"
           if "!xq!"=="c" (
             set /a "xv=!xv!-!dlo%dp%!"
           ) else if not "!dlo%dp%!"=="0" (
             set "xv=(!xv!-!dlo%dp%!)"
             set "xq=e"
           )
-          if "!dd!!xq!"=="0c" (set "dn=!dn!_!xv!") else (
+          if "!dd%dp%!!xq!"=="0c" (set "dn%dp%=!dn%dp%!_!xv!") else (
             call :mat
             %TMP%
-            if "!dd!"=="0" (echo(set "!tn!=!dn!_!@B!!xn!!@B!") else echo(set "!tn!=!@B!!dn!!@B!_!@B!!xn!!@B!"
-            set "dn=!tn!"
-            set "dd=1"
+            if "!dd%dp%!"=="0" (echo(set "!tn!=!dn%dp%!_!@B!!xn!!@B!") else echo(set "!tn!=!@B!!dn%dp%!!@B!_!@B!!xn!!@B!"
+            set "dn%dp%=!tn!"
+            set "dd%dp%=1"
           )
-          for %%C in (!dt!) do set "dt=!TEL%%C!"
+          for %%C in (!dt%dp%!) do set "dt%dp%=!TEL%%C!"
         )
         %ADV%
       )
     ) else if "!tk!!tv!"=="O." (
       %ADV%
-      for %%C in (!dt!) do for %%F in (!tv!) do set "dt=!TF%%C_%%F!"
-      if not defined dt call :err "unknown field '!tv!'"
-      if "!dd!"=="0" (set "dn=!dn!_!tv!") else (
+      set "dq%dp%="
+      for %%C in (!dt%dp%!) do for %%F in (!tv!) do set "dq%dp%=!TF%%C_%%F!"
+      if not defined dq%dp% call :err "unknown field '!tv!'"
+      set "dt%dp%=!dq%dp%!"
+      if "!dd%dp%!"=="0" (set "dn%dp%=!dn%dp%!_!tv!") else (
         %TMP%
-        echo(set "!tn!=!@B!!dn!!@B!_!tv!"
-        set "dn=!tn!"
+        echo(set "!tn!=!@B!!dn%dp%!!@B!_!tv!"
+        set "dn%dp%=!tn!"
       )
       %ADV%
     ) else if "!tk!!tv!"=="O^" (
       %ADV%
-      for %%C in (!dt!) do set "dpn%dp%=!TPN%%C!"
+      for %%C in (!dt%dp%!) do set "dpn%dp%=!TPN%%C!"
       call :lookup !dpn%dp%!
-      for %%S in (!fs!) do set "dt=!YT%%S!"
+      for %%S in (!fs!) do set "dt%dp%=!YT%%S!"
       %TMP%
-      if "!dd!"=="0" (echo(set "!tn!=H!@B!!dn!!@B!") else echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do set "!tn!=H!@B!!@P!!@P!#!@B!"
-      set "dn=!tn!"
-      set "dd=1"
-    ) else set "dk=d"
+      if "!dd%dp%!"=="0" (echo(set "!tn!=H!@B!!dn%dp%!!@B!") else echo(for !@P!!@P!# in (!@B!!dn%dp%!!@B!^) do set "!tn!=H!@B!!@P!!@P!#!@B!"
+      set "dn%dp%=!tn!"
+      set "dd%dp%=1"
+    ) else set "dk%dp%=d"
   )
-  if "!dk!"=="d" set "dk=v"
+  set "dk=v"
+  if "!dk%dp%!"=="c" (
+    set "dk=c"
+    set "sbn=!dn%dp%!"
+    set "sbd=!dd%dp%!"
+    set "sbi=!si%dp%!"
+    set "dt=3"
+  ) else set "dt=!dt%dp%!"
+  set "dn=!dn%dp%!"
+  set "dd=!dd%dp%!"
   set /a dp-=1
   exit /b 0
 )
@@ -1933,7 +1958,7 @@ rem readdesig: push the value of the designator
     )
     call :copylib ORD
     %TMP%
-    echo(set "!tn!=!@B!@or!@B!"
+    echo(set "!tn!=!@B!@rd!@B!"
     set "xv=!tn!"
     set "xt=3"
     set "xq=s"
@@ -2300,10 +2325,10 @@ set /a dp+=1
         echo(set "@ch=!@B!@IN:~0,1!@B!"
         echo(set "@IN=!@B!@IN:~1!@B!"
         call :copylib ORD
-        set "xv=@or"
+        set "xv=@rd"
         set "xt=3"
         set "xq=s"
-        set "xn=@or"
+        set "xn=@rd"
         call :push
         call :assign
       ) else (
@@ -2686,18 +2711,18 @@ rem ===========================================================================
 ::#PRO: set "OUT="
 ::#PRO: set "@HP=0"
 ::#PRO: goto :MAIN
-::#ORD: set "@or="
-::#ORD: if "!@ch!"=="" set "@or=0"
-::#ORD: if "!@ch!"==" " set "@or=32"
-::#ORD: if "!@ch!"=="!@B!" set "@or=33"
-::#ORD: if "!@ch!"=="!@Q!" set "@or=34"
-::#ORD: if "!@ch!"==":" set "@or=58"
-::#ORD: if "!@ch!"==";" set "@or=59"
-::#ORD: if "!@ch!"=="=" set "@or=61"
-::#ORD: if "!@ch!"=="!@CA!" set "@or=94"
-::#ORD: if not defined @or for /f "delims=" %%# in ("!@ch!") do set "@or=!@O%%#!"
-::#ORD: if not defined @or set "@or=63"
-::#ORD: if !@or! GEQ 65 if !@or! LEQ 90 for %%# in (!@or!) do if not "!@ch!"=="!@C%%#:~1!" set /a "@or+=32"
+::#ORD: set "@rd="
+::#ORD: if "!@ch!"=="" set "@rd=0"
+::#ORD: if "!@ch!"==" " set "@rd=32"
+::#ORD: if "!@ch!"=="!@B!" set "@rd=33"
+::#ORD: if "!@ch!"=="!@Q!" set "@rd=34"
+::#ORD: if "!@ch!"==":" set "@rd=58"
+::#ORD: if "!@ch!"==";" set "@rd=59"
+::#ORD: if "!@ch!"=="=" set "@rd=61"
+::#ORD: if "!@ch!"=="!@CA!" set "@rd=94"
+::#ORD: if not defined @rd for /f "delims=" %%# in ("!@ch!") do set "@rd=!@O%%#!"
+::#ORD: if not defined @rd set "@rd=63"
+::#ORD: if !@rd! GEQ 65 if !@rd! LEQ 90 for %%# in (!@rd!) do if not "!@ch!"=="!@C%%#:~1!" set /a "@rd+=32"
 ::#RDTOK: set "@IT="
 ::#RDTOK: for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$")
 ::#RDTOK: if not defined @IT (set "@IN=" & set /p "@IN=" & for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$"))
@@ -2718,15 +2743,15 @@ rem ===========================================================================
 ::#SCMP: set "@sc=0"
 ::#SCMP: for /l %%_ in (0,1,255) do if !@sc!==0 if not "!@sa:~%%_,1!"=="!@sb:~%%_,1!" (
 ::#SCMP: set "@ch=!@sa:~%%_,1!"
-::#SCMP: call :@ordc
-::#SCMP: set "@sx=!@or!"
+::#SCMP: call :@rddc
+::#SCMP: set "@sx=!@rd!"
 ::#SCMP: set "@ch=!@sb:~%%_,1!"
-::#SCMP: call :@ordc
-::#SCMP: if !@sx! LSS !@or! (set "@sc=-1") else set "@sc=1"
+::#SCMP: call :@rddc
+::#SCMP: if !@sx! LSS !@rd! (set "@sc=-1") else set "@sc=1"
 ::#SCMP: )
 ::#SCMP: exit /b 0
 ::#SCMP: )
-::#SCMP: :@ordc
+::#SCMP: :@rddc
 ::#SCMP: (
 ::#ORDC: exit /b 0
 ::#ORDC: )

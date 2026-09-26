@@ -25,7 +25,7 @@ if exist "%T%%N%.tok" (
   call :verdict "%N% (tokens)"
 )
 if exist "%T%%N%.out" (
-  call "%PC%" "%T%%N%.pas" "%WORK%\%N%.bat" > "%WORK%\%N%.out.txt" 2>&1
+  cmd /d /c ""%PC%" "%T%%N%.pas" "%WORK%\%N%.bat"" > "%WORK%\%N%.out.txt" 2>&1
   if not errorlevel 1 (
     if exist "%T%%N%.in" (
       cmd /d /c ""%WORK%\%N%.bat"" < "%T%%N%.in" > "%WORK%\%N%.out.txt" 2>&1
