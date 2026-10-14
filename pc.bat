@@ -39,10 +39,14 @@ if defined USE_SCMP (
   call :copylib ORDC
 ) >> "!PC_OUT!"
 if defined USE_PAD call :copylib PAD >> "!PC_OUT!"
+if defined USE_REAL (
+  call :copylib REAL
+  set "USE_HALT=1"
+) >> "!PC_OUT!"
 if defined USE_HALT call :copylib HALT >> "!PC_OUT!"
 type "!KF!" >> "!PC_OUT!"
 del "!KF!" 2>nul
-"%PC_FS%" /b /c:"::@C" /c:"::@O" "!PC_SELF!" >> "!PC_OUT!"
+"%PC_FS%" /b /c:"::@C" /c:"::@O" /c:"::@T" "!PC_SELF!" >> "!PC_OUT!"
 exit /b 0
 
 :usage
@@ -398,7 +402,7 @@ rem varinit SYM: scalar variables start as 0 / empty string.
   set "vt=!YT%1!"
   for %%C in (!vt!) do set "vc=!TC%%C!"
   if "!vc!"=="O" echo(set "!CP!!YN%1!=0"
-  if "!vc!"=="R" echo(set "!CP!!YN%1!=0"
+  if "!vc!"=="R" echo(set "!CP!!YN%1!=0:0"
   if "!vc!"=="S" echo(set "!CP!!YN%1!="
   exit /b 0
 )
@@ -1356,6 +1360,132 @@ rem convert TYPE: adapt the popped operand to the class of TYPE
     set "xo=!TO%%C!"
   )
   if "!cc!"=="S" if "!xc!"=="O" call :chtext
+  if "!cc!"=="R" if "!xc!"=="O" call :toreal
+  if "!cc!"=="O" if "!xc!"=="R" (
+    echo(set "@ra=!xv!"
+    echo(call :@rtrunc
+    %TMP%
+    echo(set "!tn!=!@B!@ri!@B!"
+    set "xv=!tn!"
+    set "xq=s"
+    set "xn=!tn!"
+    set "xt=1"
+  )
+  exit /b 0
+)
+
+rem toreal: popped ordinal operand -> real (xv is "M:E" or !temp!)
+:toreal
+(
+  set "USE_REAL=1"
+  for %%C in (!xt!) do set "xc=!TC%%C!"
+  if not "!xc!"=="R" (
+    if "!xq!"=="c" (
+      set /a "rm=!xv!, re=0"
+      call :rnorm
+      set "xv=!rv!"
+    ) else (
+      echo(set /a "@ri=!xv!"
+      echo(call :@ri2r
+      %TMP%
+      echo(set "!tn!=!@B!@rr!@B!"
+      set "xv=!@B!!tn!!@B!"
+      set "xq=s"
+      set "xn=!tn!"
+    )
+    set "xt=5"
+  )
+  exit /b 0
+)
+
+rem rnorm: compile-time normalization of rm * 10^re -> rv ("M:E", 8 digits)
+:rnorm
+(
+  set "rs="
+  if !rm! LSS 0 (
+    set "rs=-"
+    set /a "rm=-rm"
+  )
+  if "!rm!"=="0" (set "rv=0:0") else (
+    for /l %%_ in (1,1,4) do if !rm! GEQ 100000000 (
+      set /a "rd=rm%%10, rm/=10, re+=1"
+      if !rd! GEQ 5 set /a "rm+=1"
+    )
+    for /l %%_ in (1,1,9) do if !rm! LSS 10000000 set /a "rm*=10, re-=1"
+    set "rv=!rs!!rm!:!re!"
+  )
+  exit /b 0
+)
+
+rem rlit: compile-time parse of the real literal in rl -> rv
+:rlit
+(
+  set "ru="
+  set "rx="
+  for /f "tokens=1,2 delims=eE" %%a in ("!rl!") do (
+    set "ru=%%a"
+    set "rx=%%b"
+  )
+  if not defined rx set "rx=0"
+  set "ri="
+  set "rf="
+  for /f "tokens=1,2 delims=." %%a in ("0!ru!.") do (
+    set "ri=%%a"
+    set "rf=%%b"
+  )
+  set "rt_=#!rf!"
+  set "rn=0"
+  for %%P in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!rt_:~%%P,1!"=="" (
+    set /a "rn+=%%P"
+    set "rt_=!rt_:~%%P!"
+  )
+  set "rd_=!ri!!rf!"
+  for /f "tokens=* delims=0" %%a in ("!rd_!") do set "rd_=%%a"
+  if "!rd_:~0,1!"=="0" set "rd_="
+  if not defined rd_ (set "rv=0:0") else (
+    set /a "re=rx-rn"
+    set "rt_=#!rd_!"
+    set "rk=0"
+    for %%P in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!rt_:~%%P,1!"=="" (
+      set /a "rk+=%%P"
+      set "rt_=!rt_:~%%P!"
+    )
+    if !rk! GTR 9 (
+      set /a "re+=rk-9"
+      set "rd_=!rd_:~0,9!"
+    )
+    set /a "rm=rd_"
+    call :rnorm
+  )
+  exit /b 0
+)
+
+rem realop OP: real arithmetic on a* and b* (both converted) -> x*
+:realop
+(
+  set "xt=!bt!"
+  set "xv=!bv!"
+  set "xq=!bq!"
+  set "xn=!bn!"
+  call :toreal
+  set "rb_=!xv!"
+  set "xt=!at!"
+  set "xv=!av!"
+  set "xq=!aq!"
+  set "xn=!an!"
+  call :toreal
+  echo(set "@ra=!xv!"
+  echo(set "@rb=!rb_!"
+  if "!op!"=="add" echo(call :@radd
+  if "!op!"=="sub" echo(call :@rsub
+  if "!op!"=="mul" echo(call :@rmul
+  if "!op!"=="rdiv" echo(call :@rdiv
+  %TMP%
+  echo(set "!tn!=!@B!@rr!@B!"
+  set "xv=!@B!!tn!!@B!"
+  set "xt=5"
+  set "xq=s"
+  set "xn=!tn!"
   exit /b 0
 )
 
@@ -1413,6 +1543,7 @@ set /a dp+=1
               if not "!nx!"=="O[" if not "!nx!"=="O." if not "!nx!"=="O^" (
                 if "!fc!"=="O" set "fq=3"
                 if "!fc!"=="S" set "fq=3"
+                if "!fc!"=="R" set "fq=3"
               )
             )
           )
@@ -1428,7 +1559,7 @@ set /a dp+=1
             %PFX%
             set "xn=!px!!tv!"
             set "xv=!px!!tv!"
-            if "!fc!"=="S" set "xv=!@B!!px!!tv!!@B!"
+            if not "!fc!"=="O" set "xv=!@B!!px!!tv!!@B!"
             set "xt=!ft!"
             set "xq=s"
             %PUSH%
@@ -1480,7 +1611,7 @@ rem reduce: apply the operator on top of the operator stack
     set "bc=!TC%%C!"
     set "bf=!TO%%C!"
   )
-  if "!bq!"=="c" if "!bv:~0,1!"=="-" set "bv=(!bv!)"
+  if "!bq!"=="c" if "!bc!"=="O" if "!bv:~0,1!"=="-" set "bv=(!bv!)"
   if "!op!"=="not" (
     if "!bf!"=="B" (
       if "!bq!"=="c" (set /a "xv=1-!bv!") else set "xv=(1-!bv!)"
@@ -1492,10 +1623,26 @@ rem reduce: apply the operator on top of the operator stack
     set "xn="
     %PUSH%
   ) else if "!op!"=="neg" (
-    if "!bq!"=="c" (set /a "xv=-!bv!") else set "xv=(-!bv!)"
-    set "xq=e"
-    if "!bq!"=="c" set "xq=c"
-    set "xn="
+    if "!bc!"=="R" (
+      set "xt=5"
+      if "!bq!"=="c" (
+        if "!bv:~0,1!"=="-" (set "xv=!bv:~1!") else set "xv=-!bv!"
+        set "xq=c"
+        set "xn="
+      ) else (
+        %TMP%
+        echo(set "!tn!=!bv!"
+        echo(if "!@B!!tn!:~0,1!@B!"=="-" (set "!tn!=!@B!!tn!:~1!@B!"!@R! else set "!tn!=-!@B!!tn!!@B!"
+        set "xv=!@B!!tn!!@B!"
+        set "xq=s"
+        set "xn=!tn!"
+      )
+    ) else (
+      if "!bq!"=="c" (set /a "xv=-!bv!") else set "xv=(-!bv!)"
+      set "xq=e"
+      if "!bq!"=="c" set "xq=c"
+      set "xn="
+    )
     %PUSH%
   ) else (
     %POP%
@@ -1507,17 +1654,28 @@ rem reduce: apply the operator on top of the operator stack
       set "ac=!TC%%C!"
       set "af=!TO%%C!"
     )
-    if "!aq!"=="c" if "!av:~0,1!"=="-" set "av=(!av!)"
+    if "!aq!"=="c" if "!ac!"=="O" if "!av:~0,1!"=="-" set "av=(!av!)"
     set "ok=0"
     if "!op!"=="add" (
       set "sx=0"
       if "!ac!"=="S" set "sx=1"
       if "!bc!"=="S" set "sx=1"
       if "!af!!bf!"=="CC" set "sx=1"
-      if "!sx!"=="1" (call :strcat) else (call :arith)
+      set "rx=0"
+      if "!ac!"=="R" set "rx=1"
+      if "!bc!"=="R" set "rx=1"
+      if "!sx!"=="1" (call :strcat) else if "!rx!"=="1" (call :realop) else (call :arith)
       set "ok=1"
     )
-    for %%Z in (sub mul div mod and or xor shl shr) do if "!op!"=="%%Z" (
+    set "rx=0"
+    if "!ac!"=="R" set "rx=1"
+    if "!bc!"=="R" set "rx=1"
+    if "!op!"=="rdiv" set "rx=1"
+    for %%Z in (sub mul rdiv) do if "!op!"=="%%Z" if "!rx!"=="1" (
+      call :realop
+      set "ok=1"
+    )
+    if "!ok!"=="0" for %%Z in (sub mul div mod and or xor shl shr) do if "!op!"=="%%Z" (
       call :arith
       set "ok=1"
     )
@@ -1529,7 +1687,6 @@ rem reduce: apply the operator on top of the operator stack
       call :inset
       set "ok=1"
     )
-    if "!op!"=="rdiv" call :err "real division is not supported yet"
     %PUSH%
   )
   exit /b 0
@@ -1594,6 +1751,38 @@ rem strcat: string concatenation a + b -> x*
 rem compare: relational operators -> boolean temporary
 :compare
 (
+  set "rx=0"
+  if "!ac!"=="R" set "rx=1"
+  if "!bc!"=="R" set "rx=1"
+  if "!rx!"=="1" (
+    set "xt=!bt!"
+    set "xv=!bv!"
+    set "xq=!bq!"
+    set "xn=!bn!"
+    call :toreal
+    set "rb_=!xv!"
+    set "xt=!at!"
+    set "xv=!av!"
+    set "xq=!aq!"
+    set "xn=!an!"
+    call :toreal
+    echo(set "@ra=!xv!"
+    echo(set "@rb=!rb_!"
+    echo(call :@rcmp
+    %TMP%
+    echo(set "!tn!=0"
+    if "!op!"=="eq" echo(if !@B!@sc!@B! EQU 0 set "!tn!=1"
+    if "!op!"=="ne" echo(if !@B!@sc!@B! NEQ 0 set "!tn!=1"
+    if "!op!"=="lt" echo(if !@B!@sc!@B! LSS 0 set "!tn!=1"
+    if "!op!"=="le" echo(if !@B!@sc!@B! LEQ 0 set "!tn!=1"
+    if "!op!"=="gt" echo(if !@B!@sc!@B! GTR 0 set "!tn!=1"
+    if "!op!"=="ge" echo(if !@B!@sc!@B! GEQ 0 set "!tn!=1"
+    set "xt=2"
+    set "xv=!tn!"
+    set "xq=s"
+    set "xn=!tn!"
+    exit /b 0
+  )
   set "sx=0"
   if "!ac!"=="S" set "sx=1"
   if "!bc!"=="S" set "sx=1"
@@ -1706,7 +1895,16 @@ rem ===========================================================================
     set "xn="
     %PUSH%
     %ADV%
-  ) else if "!tk!!tv!"=="O[" (call :setlit) else if "!tk!"=="R" (call :err "real numbers are not supported yet") else call :err "unexpected '!tv!' in expression"
+  ) else if "!tk!!tv!"=="O[" (call :setlit) else if "!tk!"=="R" (
+    set "rl=!tv!"
+    call :rlit
+    set "xv=!rv!"
+    set "xt=5"
+    set "xq=c"
+    set "xn="
+    %PUSH%
+    %ADV%
+  ) else call :err "unexpected '!tv!' in expression"
   exit /b 0
 )
 
@@ -2003,6 +2201,7 @@ rem readdesig: push the value of the designator
 :readdesig
 (
   for %%C in (!dt!) do set "rc=!TC%%C!"
+  if "!rc!"=="R" set "rc=S"
   if "!dk!"=="c" (
     %TMP%
     set "ri=!tn!"
@@ -2065,6 +2264,7 @@ rem assign: designator (d*) := value on the operand stack
 (
   %POP%
   for %%C in (!dt!) do set "ac=!TC%%C!"
+  if "!ac!"=="R" set "ac=S"
   if "!dk!"=="c" (
     call :chtext
     %TMP%
@@ -2176,6 +2376,7 @@ set /a dp+=1
         %POP%
         call :convert !ct%dp%!
         for %%C in (!ct%dp%!) do set "cc%dp%=!TC%%C!"
+        if "!cc%dp%!"=="R" set "cc%dp%=S"
         if "!cc%dp%!"=="S" (set "ca%dp%=!xv!") else if "!cc%dp%!"=="A" (
           if "!xq!"=="d" (set "ca%dp%=!@B!!xv!!@B!") else set "ca%dp%=!xv!"
         ) else if "!cc%dp%!"=="C" (
@@ -2297,7 +2498,10 @@ set /a dp+=1
         set "wc%dp%=!TC%%C!"
         set "wo%dp%=!TO%%C!"
       )
-      if "!wc%dp%!"=="S" (set "wx%dp%=!xv!") else if "!wo%dp%!"=="B" (
+      if "!wc%dp%!"=="R" (
+        call :wreal
+        set "wx%dp%=!@B!@w!@B!"
+      ) else if "!wc%dp%!"=="S" (set "wx%dp%=!xv!") else if "!wo%dp%!"=="B" (
         if "!xq!"=="c" (
           if "!xv!"=="0" (set "wx%dp%=FALSE") else set "wx%dp%=TRUE"
         ) else (
@@ -2312,7 +2516,7 @@ set /a dp+=1
         call :mat
         if "!xq!"=="c" (set "wx%dp%=!xv!") else set "wx%dp%=!@B!!xn!!@B!"
       )
-      if "!tk!!tv!"=="O:" (
+      if not "!wc%dp%!"=="R" if "!tk!!tv!"=="O:" (
         %ADV%
         call :expr
         %POP%
@@ -2354,6 +2558,35 @@ set /a dp+=1
   exit /b 0
 )
 
+rem wreal: format the popped real operand (with :w:d) into @w
+:wreal
+set /a dp+=1
+(
+  set "USE_REAL=1"
+  set "wr%dp%=!xv!"
+  set "wn%dp%=0"
+  set "wd%dp%=-1"
+  if "!tk!!tv!"=="O:" (
+    %ADV%
+    call :expr
+    %POP%
+    call :mat
+    set "wn%dp%=!xv!"
+    if "!tk!!tv!"=="O:" (
+      %ADV%
+      call :expr
+      %POP%
+      call :mat
+      set "wd%dp%=!xv!"
+    )
+  )
+  echo(set "@ra=!wr%dp%!"
+  echo(set /a "@wn=!wn%dp%!, @wd=!wd%dp%!"
+  echo(call :@rfmt
+  set /a dp-=1
+  exit /b 0
+)
+
 rem b_read LN
 :b_read
 set /a dp+=1
@@ -2377,6 +2610,17 @@ set /a dp+=1
         %PUSH%
         call :assign
         echo(set "@IN="
+      ) else if "!rc%dp%!"=="R" (
+        set "USE_REAL=1"
+        call :copylib RDTOK
+        echo(set "@w=!@B!@IT!@B!"
+        echo(call :@rparse
+        set "xv=!@B!@rr!@B!"
+        set "xt=5"
+        set "xq=s"
+        set "xn=@rr"
+        %PUSH%
+        call :assign
       ) else if "!ro%dp%!"=="C" (
         echo(set "@ch=!@B!@IN:~0,1!@B!"
         echo(set "@IN=!@B!@IN:~1!@B!"
@@ -2569,6 +2813,9 @@ set /a dp+=1
   ) else if /i "!fn%dp%!"=="maxint" (
     set "xv=2147483647" & set "xt=1" & set "xq=c" & set "xn=" & set "fh%dp%=1"
     %PUSH%
+  ) else if /i "!fn%dp%!"=="pi" (
+    set "xv=31415927:-7" & set "xt=5" & set "xq=c" & set "xn=" & set "fh%dp%=1"
+    %PUSH%
   ) else if /i "!fn%dp%!"=="maxlongint" (
     set "xv=2147483647" & set "xt=1" & set "xq=c" & set "xn=" & set "fh%dp%=1"
     %PUSH%
@@ -2576,7 +2823,12 @@ set /a dp+=1
   if "!fh%dp%!"=="0" (
     if not "!tk!!tv!"=="O(" (
       if /i "!fn%dp%!"=="random" (
-        call :err "random without argument (real) is not supported yet"
+        set "USE_REAL=1"
+        echo(call :@rrand
+        %TMP%
+        echo(set "!tn!=!@B!@rr!@B!"
+        set "xv=!@B!!tn!!@B!" & set "xt=5" & set "xq=s" & set "xn=!tn!"
+        %PUSH%
       ) else if /i "!fn%dp%!"=="readkey" (
         %TMP%
         echo(set "!tn!=0"
@@ -2615,23 +2867,96 @@ set /a dp+=1
         %PUSH%
       ) else if /i "!fn%dp%!"=="abs" (
         %POP%
-        if "!xq!"=="c" (
-          if !xv! LSS 0 set /a "xv=-!xv!"
+        for %%C in (!xt!) do set "fc%dp%=!TC%%C!"
+        if "!fc%dp%!"=="R" (
+          if "!xq!"=="c" (
+            if "!xv:~0,1!"=="-" set "xv=!xv:~1!"
+          ) else (
+            %TMP%
+            echo(set "!tn!=!xv!"
+            echo(if "!@B!!tn!:~0,1!@B!"=="-" set "!tn!=!@B!!tn!:~1!@B!"
+            set "xv=!@B!!tn!!@B!" & set "xq=s" & set "xn=!tn!"
+          )
+          set "xt=5"
         ) else (
-          %TMP%
-          echo(set /a "!tn!=!xv!"
-          echo(if !@B!!tn!!@B! LSS 0 set /a "!tn!=-!tn!"
-          set "xv=!tn!" & set "xq=s" & set "xn=!tn!"
+          if "!xq!"=="c" (
+            if !xv! LSS 0 set /a "xv=-!xv!"
+          ) else (
+            %TMP%
+            echo(set /a "!tn!=!xv!"
+            echo(if !@B!!tn!!@B! LSS 0 set /a "!tn!=-!tn!"
+            set "xv=!tn!" & set "xq=s" & set "xn=!tn!"
+          )
+          set "xt=1"
         )
-        set "xt=1"
         %PUSH%
       ) else if /i "!fn%dp%!"=="sqr" (
         %POP%
-        if "!xq!"=="c" (set /a "xv=!xv!*!xv!") else (
-          set "xv=(!xv!*!xv!)"
-          set "xq=e"
+        for %%C in (!xt!) do set "fc%dp%=!TC%%C!"
+        if "!fc%dp%!"=="R" (
+          set "USE_REAL=1"
+          echo(set "@ra=!xv!"
+          echo(set "@rb=!xv!"
+          echo(call :@rmul
+          %TMP%
+          echo(set "!tn!=!@B!@rr!@B!"
+          set "xv=!@B!!tn!!@B!" & set "xq=s" & set "xn=!tn!" & set "xt=5"
+        ) else (
+          if "!xq!"=="c" (set /a "xv=!xv!*!xv!") else (
+            set "xv=(!xv!*!xv!)"
+            set "xq=e"
+          )
+          set "xt=1"
         )
-        set "xt=1"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="sqrt" (
+        %POP%
+        call :toreal
+        echo(set "@ra=!xv!"
+        echo(call :@rsqrt
+        %TMP%
+        echo(set "!tn!=!@B!@rr!@B!"
+        set "xv=!@B!!tn!!@B!" & set "xq=s" & set "xn=!tn!" & set "xt=5"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="trunc" (
+        %POP%
+        call :toreal
+        echo(set "@ra=!xv!"
+        echo(call :@rtrunc
+        %TMP%
+        echo(set "!tn!=!@B!@ri!@B!"
+        set "xv=!tn!" & set "xq=s" & set "xn=!tn!" & set "xt=1"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="round" (
+        %POP%
+        call :toreal
+        echo(set "@ra=!xv!"
+        echo(call :@rround
+        %TMP%
+        echo(set "!tn!=!@B!@ri!@B!"
+        set "xv=!tn!" & set "xq=s" & set "xn=!tn!" & set "xt=1"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="int" (
+        %POP%
+        call :toreal
+        echo(set "@ra=!xv!"
+        echo(call :@rtrunc
+        echo(call :@ri2r
+        %TMP%
+        echo(set "!tn!=!@B!@rr!@B!"
+        set "xv=!@B!!tn!!@B!" & set "xq=s" & set "xn=!tn!" & set "xt=5"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="frac" (
+        %POP%
+        call :toreal
+        echo(set "@ra=!xv!"
+        echo(call :@rtrunc
+        echo(call :@ri2r
+        echo(set "@rb=!@B!@rr!@B!"
+        echo(call :@rsub
+        %TMP%
+        echo(set "!tn!=!@B!@rr!@B!"
+        set "xv=!@B!!tn!!@B!" & set "xq=s" & set "xn=!tn!" & set "xt=5"
         %PUSH%
       ) else if /i "!fn%dp%!"=="odd" (
         %POP%
@@ -2822,6 +3147,260 @@ rem ===========================================================================
 ::#PAD: )
 ::#HALT: :@halt
 ::#HALT: ()
+::#REAL: :@rnorm
+::#REAL: (
+::#REAL: if !@xm!==0 (
+::#REAL: set "@rr=0:0"
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: set "@xs="
+::#REAL: if !@xm! LSS 0 (
+::#REAL: set "@xs=-"
+::#REAL: set /a "@xm=-@xm"
+::#REAL: )
+::#REAL: for /l %%_ in (1,1,4) do if !@xm! GEQ 100000000 (
+::#REAL: set /a "@xd=@xm%%10, @xm/=10, @xe+=1"
+::#REAL: if !@xd! GEQ 5 set /a "@xm+=1"
+::#REAL: )
+::#REAL: for /l %%_ in (1,1,9) do if !@xm! LSS 10000000 set /a "@xm*=10, @xe-=1"
+::#REAL: set "@rr=!@xs!!@xm!:!@xe!"
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@radd
+::#REAL: (
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@rb!") do set /a "@xb=%%a, @xq=%%b"
+::#REAL: if !@xa!==0 (
+::#REAL: set "@rr=!@rb!"
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: if !@xb!==0 (
+::#REAL: set "@rr=!@ra!"
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: if !@xp! LSS !@xq! set /a "@xt=@xa, @xa=@xb, @xb=@xt, @xt=@xp, @xp=@xq, @xq=@xt"
+::#REAL: set /a "@xd=@xp-@xq-1, @xm=@xa*10, @xe=@xp-1"
+::#REAL: if !@xd! LSS 0 (set /a "@xm+=@xb*10") else if !@xd! LEQ 9 for %%k in (!@xd!) do set /a "@xm+=(@xb+(@xb>>31|1)*(@T%%k/2))/@T%%k"
+::#REAL: call :@rnorm
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rsub
+::#REAL: (
+::#REAL: if "!@rb:~0,1!"=="-" (set "@rb=!@rb:~1!") else set "@rb=-!@rb!"
+::#REAL: call :@radd
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rmul
+::#REAL: (
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@rb!") do set /a "@xb=%%a, @xq=%%b"
+::#REAL: set "@rr=0:0"
+::#REAL: if !@xa!==0 exit /b 0
+::#REAL: if !@xb!==0 exit /b 0
+::#REAL: set "@xs=1"
+::#REAL: if !@xa! LSS 0 set /a "@xa=-@xa, @xs=-@xs"
+::#REAL: if !@xb! LSS 0 set /a "@xb=-@xb, @xs=-@xs"
+::#REAL: set /a "@h1=@xa/10000, @l1=@xa%%10000, @h2=@xb/10000, @l2=@xb%%10000"
+::#REAL: set /a "@xt=@h1*@l2+@l1*@h2+(@l1*@l2)/10000"
+::#REAL: set /a "@xm=@h1*@h2+@xt/10000, @xr=@xt%%10000, @xe=@xp+@xq+8"
+::#REAL: if !@xm! LSS 10000000 set /a "@xm=@xm*10+@xr/1000, @xr=(@xr%%1000)*10, @xe-=1"
+::#REAL: if !@xr! GEQ 5000 set /a "@xm+=1"
+::#REAL: set /a "@xm*=@xs"
+::#REAL: call :@rnorm
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rdiv
+::#REAL: (
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@rb!") do set /a "@xb=%%a, @xq=%%b"
+::#REAL: if !@xb!==0 (
+::#REAL: if defined OUT echo(!OUT!
+::#REAL: echo Runtime error 200: division by zero 1>&2
+::#REAL: call :@halt 2>nul
+::#REAL: )
+::#REAL: set "@rr=0:0"
+::#REAL: if !@xa!==0 exit /b 0
+::#REAL: set "@xs=1"
+::#REAL: if !@xa! LSS 0 set /a "@xa=-@xa, @xs=-@xs"
+::#REAL: if !@xb! LSS 0 set /a "@xb=-@xb, @xs=-@xs"
+::#REAL: set /a "@xg=0, @xr=@xa"
+::#REAL: for /l %%_ in (1,1,9) do set /a "@xg=@xg*10+@xr/@xb, @xr=(@xr%%@xb)*10"
+::#REAL: if !@xg! LSS 100000000 set /a "@xd=@xr/@xb"
+::#REAL: if !@xg! LSS 100000000 if !@xd! GEQ 5 set /a "@xg+=1"
+::#REAL: set /a "@xm=@xg*@xs, @xe=@xp-@xq-8"
+::#REAL: call :@rnorm
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rcmp
+::#REAL: (
+::#REAL: set "@xw=!@rb!"
+::#REAL: call :@rsub
+::#REAL: set "@rb=!@xw!"
+::#REAL: set "@sc=0"
+::#REAL: if "!@rr:~0,1!"=="-" (set "@sc=-1") else if not "!@rr!"=="0:0" set "@sc=1"
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@ri2r
+::#REAL: (
+::#REAL: set /a "@xm=@ri, @xe=0"
+::#REAL: call :@rnorm
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rtrunc
+::#REAL: (
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#REAL: if !@xp! GEQ 0 (
+::#REAL: for %%k in (!@xp!) do set /a "@ri=@xa*@T%%k"
+::#REAL: ) else if !@xp! LSS -9 (set "@ri=0") else (
+::#REAL: set /a "@xk=-@xp"
+::#REAL: for %%k in (!@xk!) do set /a "@ri=@xa/@T%%k"
+::#REAL: )
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rround
+::#REAL: (
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#REAL: if !@xp! GEQ 0 (
+::#REAL: for %%k in (!@xp!) do set /a "@ri=@xa*@T%%k"
+::#REAL: ) else if !@xp! LSS -9 (set "@ri=0") else (
+::#REAL: set /a "@xk=-@xp"
+::#REAL: for %%k in (!@xk!) do set /a "@ri=(@xa+(@xa>>31|1)*(@T%%k/2))/@T%%k"
+::#REAL: )
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rsqrt
+::#REAL: (
+::#REAL: set "@xx=!@ra!"
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#REAL: set "@rr=0:0"
+::#REAL: if !@xa! LEQ 0 exit /b 0
+::#REAL: set /a "@xq=@xp&1"
+::#REAL: if !@xq!==1 set /a "@xa*=10, @xp-=1"
+::#REAL: set "@xg=31623"
+::#REAL: for /l %%_ in (1,1,14) do set /a "@xg=(@xg+@xa/@xg)/2"
+::#REAL: set /a "@xm=@xg, @xe=@xp/2"
+::#REAL: call :@rnorm
+::#REAL: set "@xy=!@rr!"
+::#REAL: for /l %%_ in (1,1,2) do (
+::#REAL: set "@ra=!@xx!"
+::#REAL: set "@rb=!@xy!"
+::#REAL: call :@rdiv
+::#REAL: set "@ra=!@rr!"
+::#REAL: set "@rb=!@xy!"
+::#REAL: call :@radd
+::#REAL: set "@ra=!@rr!"
+::#REAL: set "@rb=50000000:-8"
+::#REAL: call :@rmul
+::#REAL: set "@xy=!@rr!"
+::#REAL: )
+::#REAL: set "@ra=!@xx!"
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rrand
+::#REAL: (
+::#REAL: set /a "@xm=(!random!*32768+!random!)%%100000000, @xe=-8"
+::#REAL: call :@rnorm
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rfmt
+::#REAL: (
+::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#REAL: set "@xs="
+::#REAL: if !@xa! LSS 0 (
+::#REAL: set "@xs=-"
+::#REAL: set /a "@xa=-@xa"
+::#REAL: )
+::#REAL: if !@wd! LSS 0 (
+::#REAL: if !@xa!==0 (set "@w=0.0000000000E+00") else (
+::#REAL: set /a "@xe=@xp+7"
+::#REAL: set "@xt=!@xa!000"
+::#REAL: set "@w=!@xt:~0,1!.!@xt:~1!"
+::#REAL: set "@xg=+"
+::#REAL: if !@xe! LSS 0 (
+::#REAL: set "@xg=-"
+::#REAL: set /a "@xe=-@xe"
+::#REAL: )
+::#REAL: if !@xe! LSS 10 set "@xe=0!@xe!"
+::#REAL: set "@w=!@w!E!@xg!!@xe!"
+::#REAL: )
+::#REAL: if "!@xs!"=="-" (set "@w=-!@w!") else set "@w= !@w!"
+::#REAL: ) else (
+::#REAL: set /a "@xk=@xp+@wd"
+::#REAL: if !@xa!==0 set "@xk=0"
+::#REAL: if !@xk! GEQ 0 (
+::#REAL: set "@xt=!@xa!"
+::#REAL: for /l %%_ in (1,1,!@xk!) do set "@xt=!@xt!0"
+::#REAL: ) else if !@xk! LSS -9 (set "@xt=0") else (
+::#REAL: set /a "@xk=-@xk"
+::#REAL: for %%k in (!@xk!) do set /a "@xt=(@xa+@T%%k/2)/@T%%k"
+::#REAL: )
+::#REAL: for %%d in (!@wd!) do for /l %%_ in (0,1,%%d) do if "!@xt:~%%d,1!"=="" set "@xt=0!@xt!"
+::#REAL: if !@wd! GTR 0 (for %%d in (!@wd!) do set "@w=!@xt:~0,-%%d!.!@xt:~-%%d!") else set "@w=!@xt!"
+::#REAL: if "!@xs!"=="-" set "@w=-!@w!"
+::#REAL: )
+::#REAL: set "@xt=#!@w!"
+::#REAL: set "@xn=0"
+::#REAL: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@xt:~%%#,1!"=="" (set /a "@xn+=%%#" & set "@xt=!@xt:~%%#!")
+::#REAL: if !@xn! LSS !@wn! (
+::#REAL: set "@xt=                                                                                                                                                                                                        "
+::#REAL: set /a "@xk=@wn-@xn"
+::#REAL: for %%# in (!@xk!) do set "@w=!@xt:~0,%%#!!@w!"
+::#REAL: )
+::#REAL: exit /b 0
+::#REAL: )
+::#REAL: :@rparse
+::#REAL: (
+::#REAL: set "@xt=!@w: =!"
+::#REAL: set "@xs=1"
+::#REAL: if "!@xt:~0,1!"=="-" (
+::#REAL: set "@xs=-1"
+::#REAL: set "@xt=!@xt:~1!"
+::#REAL: ) else if "!@xt:~0,1!"=="+" set "@xt=!@xt:~1!"
+::#REAL: set "@xu="
+::#REAL: set "@xv="
+::#REAL: for /f "tokens=1,2 delims=eE" %%a in ("!@xt!") do (
+::#REAL: set "@xu=%%a"
+::#REAL: set "@xv=%%b"
+::#REAL: )
+::#REAL: if not defined @xv set "@xv=0"
+::#REAL: set "@xi="
+::#REAL: set "@xf="
+::#REAL: for /f "tokens=1,2 delims=." %%a in ("0!@xu!.") do (
+::#REAL: set "@xi=%%a"
+::#REAL: set "@xf=%%b"
+::#REAL: )
+::#REAL: set "@xt=#!@xf!"
+::#REAL: set "@xn=0"
+::#REAL: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@xt:~%%#,1!"=="" (set /a "@xn+=%%#" & set "@xt=!@xt:~%%#!")
+::#REAL: set "@xd=!@xi!!@xf!"
+::#REAL: for /f "tokens=* delims=0" %%a in ("!@xd!") do set "@xd=%%a"
+::#REAL: if "!@xd:~0,1!"=="0" set "@xd="
+::#REAL: set "@rr=0:0"
+::#REAL: if not defined @xd exit /b 0
+::#REAL: set /a "@xe=@xv-@xn"
+::#REAL: set "@xt=#!@xd!"
+::#REAL: set "@xk=0"
+::#REAL: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@xt:~%%#,1!"=="" (set /a "@xk+=%%#" & set "@xt=!@xt:~%%#!")
+::#REAL: if !@xk! GTR 9 (
+::#REAL: set /a "@xe+=@xk-9"
+::#REAL: set "@xd=!@xd:~0,9!"
+::#REAL: )
+::#REAL: set /a "@xm=@xd*@xs"
+::#REAL: call :@rnorm
+::#REAL: exit /b 0
+::#REAL: )
+rem ---------------------------------------------------------------------------
+rem Powers of ten for the real-number runtime
+::@T0:1
+::@T1:10
+::@T2:100
+::@T3:1000
+::@T4:10000
+::@T5:100000
+::@T6:1000000
+::@T7:10000000
+::@T8:100000000
+::@T9:1000000000
 rem ---------------------------------------------------------------------------
 rem Character tables: ::@C<code>:.<char>  and  ::@O<char>:<code>
 rem (copied into every generated program; loaded by pc.bat itself too)
