@@ -1385,7 +1385,57 @@ set /a dp+=1
       ) else if "!tk!!tv!"=="O+" (
         %ADV%
       ) else (
-        call :operand
+        set "fq=0"
+        if "!tk!"=="N" (
+          set /a "xv=!tv!"
+          set "xt=1"
+          set "xq=c"
+          set "xn="
+          %PUSH%
+          %ADV%
+          set "fq=1"
+        ) else if "!tk!"=="I" if "!nws!"=="0" (
+          set "lkn=!tv!"
+          %LOOKUP%
+          if defined fs (
+            for %%S in (!fs!) do (
+              set "fk=!YK%%S!"
+              set "ft=!YT%%S!"
+              set "pl=!YL%%S!"
+              set "fy=!YV%%S!"
+            )
+            if "!fk!"=="C" set "fq=2"
+            if "!fk!"=="E" set "fq=2"
+            if "!fk!"=="V" (
+              set /a tq=tp+1
+              for %%Q in (!tq!) do set "nx=!TK%%Q!!TV%%Q!"
+              for %%C in (!ft!) do set "fc=!TC%%C!"
+              if not "!nx!"=="O[" if not "!nx!"=="O." if not "!nx!"=="O^" (
+                if "!fc!"=="O" set "fq=3"
+                if "!fc!"=="S" set "fq=3"
+              )
+            )
+          )
+          if "!fq!"=="2" (
+            set "xv=!fy!"
+            set "xt=!ft!"
+            set "xq=c"
+            set "xn="
+            %PUSH%
+            %ADV%
+          )
+          if "!fq!"=="3" (
+            %PFX%
+            set "xn=!px!!tv!"
+            set "xv=!px!!tv!"
+            if "!fc!"=="S" set "xv=!@B!!px!!tv!!@B!"
+            set "xt=!ft!"
+            set "xq=s"
+            %PUSH%
+            %ADV%
+          )
+        )
+        if "!fq!"=="0" call :operand
         set "em%dp%=1"
       )
     ) else (
