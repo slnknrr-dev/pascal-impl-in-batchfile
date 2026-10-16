@@ -492,33 +492,33 @@ rem tcinit TYPE (name in tcname): parse a constant initializer, store it as IC l
 :tcinit
 set /a dp+=1
 (
-  set "tn%dp%=!tcname!"
-  set "tt%dp%=%1"
-  for %%C in (%1) do set "tc%dp%=!TC%%C!"
-  if "!tc%dp%!"=="A" (
+  set "qn%dp%=!tcname!"
+  set "qt%dp%=%1"
+  for %%C in (%1) do set "qc%dp%=!TC%%C!"
+  if "!qc%dp%!"=="A" (
     if not "!tk!!tv!"=="O(" call :err "'(' expected in array constant"
     %ADV%
     for %%C in (%1) do (
-      set /a "tlo%dp%=0, thi%dp%=THI%%C-TLO%%C"
-      set "tel%dp%=!TEL%%C!"
+      set /a "qlo%dp%=0, qhi%dp%=THI%%C-TLO%%C"
+      set "qel%dp%=!TEL%%C!"
     )
-    for /l %%I in (0,1,!thi%dp%!) do (
-      set "tcname=!tn%dp%!_%%I"
-      call :tcinit !tel%dp%!
+    for /l %%I in (0,1,!qhi%dp%!) do (
+      set "tcname=!qn%dp%!_%%I"
+      call :tcinit !qel%dp%!
       if "!tk!!tv!"=="O," %ADV%
     )
     if not "!tk!!tv!"=="O)" call :err "')' expected in array constant"
     %ADV%
-  ) else if "!tc%dp%!"=="C" (
+  ) else if "!qc%dp%!"=="C" (
     if not "!tk!!tv!"=="O(" call :err "'(' expected in record constant"
     %ADV%
     for /l %%_ in (1,1,8) do if "!tk!"=="I" for /l %%_ in (1,1,8) do if "!tk!"=="I" (
-      set "tf%dp%=!tv!"
+      set "qf%dp%=!tv!"
       %ADV%
       %ADV%
-      for %%C in (%1) do for %%F in (!tf%dp%!) do set "tft%dp%=!TF%%C_%%F!"
-      set "tcname=!tn%dp%!_!tf%dp%!"
-      call :tcinit !tft%dp%!
+      for %%C in (%1) do for %%F in (!qf%dp%!) do set "qft%dp%=!TF%%C_%%F!"
+      set "tcname=!qn%dp%!_!qf%dp%!"
+      call :tcinit !qft%dp%!
       if "!tk!!tv!"=="O;" %ADV%
     )
     if not "!tk!!tv!"=="O)" call :err "')' expected in record constant"
@@ -528,7 +528,7 @@ set /a dp+=1
     %POP%
     call :convert %1
     set /a nic+=1
-    if "!tc%dp%!"=="S" (set "IC!nic!=set "!tn%dp%!=!xv!"") else set "IC!nic!=set "!tn%dp%!=!xv!""
+    if "!qc%dp%!"=="S" (set "IC!nic!=set "!qn%dp%!=!xv!"") else set "IC!nic!=set "!qn%dp%!=!xv!""
     set "ICS!nic!=!sc!"
   )
   set /a dp-=1
@@ -849,7 +849,7 @@ set /a dp+=1
         if "!tk!!tv!"=="Kvar" (
           set "pm%dp%=P"
           %ADV%
-        ) else if /i "!tk!!tv!"=="Iconst" (
+        ) else if "!tk!!tv!"=="Kconst" (
           %ADV%
         )
         set "pnl%dp%="
@@ -904,7 +904,7 @@ set /a dp+=1
     set "os%dp%=!sc!"
     set "oc%dp%=!CP!"
     set "ot%dp%=!tmpn!"
-    set "ol%dp%=!LW!"
+    set "pw%dp%=!LW!"
     set "LW="
     set "sc=!ps%dp%!"
     set /a lev+=1, tmpn=0
@@ -918,7 +918,7 @@ set /a dp+=1
     set "sc=!os%dp%!"
     set "CP=!oc%dp%!"
     set "tmpn=!ot%dp%!"
-    set "LW=!ol%dp%!"
+    set "LW=!pw%dp%!"
     set /a lev-=1
     if not "!tk!!tv!"=="O;" call :err "';' expected after procedure body"
     %ADV%
@@ -1188,7 +1188,7 @@ set /a dp+=1
     %ADV%
     call :stmtlist
     if "!JF!"=="1" set "cj%dp%=1"
-  )
+  ) else echo(rem.
   for /l %%_ in (1,1,!cn%dp%!) do echo(!@R!
   if not "!tk!!tv!"=="Kend" call :err "'end' expected after case"
   %ADV%
@@ -2662,15 +2662,15 @@ set /a dp+=1
   call :desig
   set "id%dp%=!dn!"
   set "idd%dp%=!dd!"
-  set "iv%dp%=1"
+  set "nv%dp%=1"
   if "!tk!!tv!"=="O," (
     %ADV%
     call :expr
     %POP%
-    set "iv%dp%=!xv!"
+    set "nv%dp%=!xv!"
   )
   %ADV%
-  if "!idd%dp%!"=="0" (echo(set /a "!id%dp%!!io%dp%!=!iv%dp%!") else echo(for !@P!!@P!# in (!@B!!id%dp%!!@B!^) do set /a "!@P!!@P!#!io%dp%!=!iv%dp%!"
+  if "!idd%dp%!"=="0" (echo(set /a "!id%dp%!!io%dp%!=!nv%dp%!") else echo(for !@P!!@P!# in (!@B!!id%dp%!!@B!^) do set /a "!@P!!@P!#!io%dp%!=!nv%dp%!"
   set /a dp-=1
   exit /b 0
 )
