@@ -303,6 +303,9 @@ for %%T in ("1=INT=O=I" "2=BOOL=O=B" "3=CHAR=O=C" "4=STR=S=" "5=REAL=R=" "6=TEXT
   set "TC%%a=%%c"
   set "TO%%a=%%d"
 )
+set "TT7=SET"
+set "TC7=T"
+set "TEL7=1"
 set "TC99=T"
 set "TT99=SETL"
 %ADV%
@@ -404,6 +407,7 @@ rem varinit SYM: scalar variables start as 0 / empty string.
   if "!vc!"=="O" echo(set "!CP!!YN%1!=0"
   if "!vc!"=="R" echo(set "!CP!!YN%1!=0:0"
   if "!vc!"=="S" echo(set "!CP!!YN%1!="
+  if "!vc!"=="T" echo(set "!CP!!YN%1!= "
   exit /b 0
 )
 
@@ -1534,11 +1538,13 @@ set /a dp+=1
               set "pl=!YL%%S!"
               set "fy=!YV%%S!"
             )
-            if "!fk!"=="C" set "fq=2"
-            if "!fk!"=="E" set "fq=2"
+            set /a tq=tp+1
+            for %%Q in (!tq!) do set "nx=!TK%%Q!!TV%%Q!"
+            if not "!nx!"=="O[" (
+              if "!fk!"=="C" set "fq=2"
+              if "!fk!"=="E" set "fq=2"
+            )
             if "!fk!"=="V" (
-              set /a tq=tp+1
-              for %%Q in (!tq!) do set "nx=!TK%%Q!!TV%%Q!"
               for %%C in (!ft!) do set "fc=!TC%%C!"
               if not "!nx!"=="O[" if not "!nx!"=="O." if not "!nx!"=="O^" (
                 if "!fc!"=="O" set "fq=3"
@@ -1656,7 +1662,13 @@ rem reduce: apply the operator on top of the operator stack
     )
     if "!aq!"=="c" if "!ac!"=="O" if "!av:~0,1!"=="-" set "av=(!av!)"
     set "ok=0"
-    if "!op!"=="add" (
+    if "!ac!"=="T" set "ok=2"
+    if "!bc!"=="T" if not "!op!"=="in" set "ok=2"
+    if "!ok!"=="2" for %%Z in (add sub mul eq ne le ge) do if "!op!"=="%%Z" (
+      call :setop
+      set "ok=1"
+    )
+    if "!ok!"=="0" if "!op!"=="add" (
       set "sx=0"
       if "!ac!"=="S" set "sx=1"
       if "!bc!"=="S" set "sx=1"
@@ -1679,7 +1691,7 @@ rem reduce: apply the operator on top of the operator stack
       call :arith
       set "ok=1"
     )
-    for %%Z in (eq ne lt le gt ge) do if "!op!"=="%%Z" (
+    if "!ok!"=="0" for %%Z in (eq ne lt le gt ge) do if "!op!"=="%%Z" (
       call :compare
       set "ok=1"
     )
@@ -1854,6 +1866,94 @@ rem compare: relational operators -> boolean temporary
   exit /b 0
 )
 
+rem cindex: index a string constant (popped) with [expr] -> char operand
+:cindex
+(
+  %POP%
+  %TMP%
+  set "ci_=!tn!"
+  echo(set "!tn!=!xv!"
+  %ADV%
+  call :expr
+  %POP%
+  call :ifop
+  %ADV%
+  %TMP%
+  set "ri=!tn!"
+  echo(set /a "!tn!=!io!-1"
+  echo(for !@P!!@P!# in (!@B!!ri!!@B!^) do set "@ch=!@B!!ci_!:~!@P!!@P!#,1!@B!"
+  call :copylib ORD
+  %TMP%
+  echo(set "!tn!=!@B!@rd!@B!"
+  set "xv=!tn!"
+  set "xt=3"
+  set "xq=s"
+  set "xn=!tn!"
+  %PUSH%
+  exit /b 0
+)
+
+rem setval: make sure the popped set operand lives in a variable (xn)
+:setval
+(
+  if "!xt!"=="99" (
+    %TMP%
+    set "sv_=!tn!"
+    echo(set "!tn!= "
+    for /l %%I in (1,1,!SLN%xv%!) do (
+      set "sa=!SLA%xv%_%%I!"
+      set "sb=!SLB%xv%_%%I!"
+      echo(for /l !@P!!@P!# in (!sa!,1,!sb!^) do if "!@B!!sv_!: !@P!!@P!# =!@B!"=="!@B!!sv_!!@B!" set "!sv_!=!@B!!sv_!!@B!!@P!!@P!# "
+    )
+    set "xn=!sv_!"
+    set "xv=!@B!!sv_!!@B!"
+    set "xq=s"
+    set "xt=7"
+  )
+  exit /b 0
+)
+
+rem setop: set operators on a* and b* -> x*
+:setop
+(
+  set "xt=!bt!"
+  set "xv=!bv!"
+  set "xq=!bq!"
+  set "xn=!bn!"
+  call :setval
+  set "sB=!xn!"
+  set "xt=!at!"
+  set "xv=!av!"
+  set "xq=!aq!"
+  set "xn=!an!"
+  call :setval
+  set "sA=!xn!"
+  %TMP%
+  if "!op!"=="add" (
+    echo(set "!tn!=!@B!!sA!!@B!"
+    echo(for !@P!!@P!# in (!@B!!sB!!@B!^) do if "!@B!!tn!: !@P!!@P!# =!@B!"=="!@B!!tn!!@B!" set "!tn!=!@B!!tn!!@B!!@P!!@P!# "
+    set "xt=7"
+  ) else if "!op!"=="sub" (
+    echo(set "!tn!=!@B!!sA!!@B!"
+    echo(for !@P!!@P!# in (!@B!!sB!!@B!^) do set "!tn!=!@B!!tn!: !@P!!@P!# = !@B!"
+    set "xt=7"
+  ) else if "!op!"=="mul" (
+    echo(set "!tn!= "
+    echo(for !@P!!@P!# in (!@B!!sA!!@B!^) do if not "!@B!!sB!: !@P!!@P!# =!@B!"=="!@B!!sB!!@B!" set "!tn!=!@B!!tn!!@B!!@P!!@P!# "
+    set "xt=7"
+  ) else (
+    echo(set "!tn!=1"
+    if not "!op!"=="ge" echo(for !@P!!@P!# in (!@B!!sA!!@B!^) do if "!@B!!sB!: !@P!!@P!# =!@B!"=="!@B!!sB!!@B!" set "!tn!=0"
+    if not "!op!"=="le" echo(for !@P!!@P!# in (!@B!!sB!!@B!^) do if "!@B!!sA!: !@P!!@P!# =!@B!"=="!@B!!sA!!@B!" set "!tn!=0"
+    if "!op!"=="ne" echo(set /a "!tn!=1-!tn!"
+    set "xt=2"
+  )
+  if "!xt!"=="7" (set "xv=!@B!!tn!!@B!") else set "xv=!tn!"
+  set "xq=s"
+  set "xn=!tn!"
+  exit /b 0
+)
+
 rem inset: a in [set constructor] -> boolean temporary
 :inset
 (
@@ -1864,10 +1964,14 @@ rem inset: a in [set constructor] -> boolean temporary
   call :ifop
   %TMP%
   echo(set "!tn!=0"
-  for /l %%I in (1,1,!SLN%bv%!) do (
-    set "sa=!SLA%bv%_%%I!"
-    set "sb=!SLB%bv%_%%I!"
-    if "!sa!"=="!sb!" (echo(if !io! EQU !sa! set "!tn!=1") else echo(if !io! GEQ !sa! if !io! LEQ !sb! set "!tn!=1"
+  if "!bt!"=="99" (
+    for /l %%I in (1,1,!SLN%bv%!) do (
+      set "sa=!SLA%bv%_%%I!"
+      set "sb=!SLB%bv%_%%I!"
+      if "!sa!"=="!sb!" (echo(if !io! EQU !sa! set "!tn!=1") else echo(if !io! GEQ !sa! if !io! LEQ !sb! set "!tn!=1"
+    )
+  ) else (
+    echo(for !@P!!@P!# in (!io!^) do if not "!@B!!bn!: !@P!!@P!# =!@B!"=="!@B!!bn!!@B!" set "!tn!=1"
   )
   set "xt=2"
   set "xv=!tn!"
@@ -2055,6 +2159,7 @@ set /a dp+=1
     set "xn="
     %PUSH%
     %ADV%
+    if "!tk!!tv!"=="O[" call :cindex
   ) else if "!ik%dp%!"=="E" (
     for %%S in (!fs!) do (
       set "xv=!YV%%S!"
@@ -2202,6 +2307,7 @@ rem readdesig: push the value of the designator
 (
   for %%C in (!dt!) do set "rc=!TC%%C!"
   if "!rc!"=="R" set "rc=S"
+  if "!rc!"=="T" set "rc=S"
   if "!dk!"=="c" (
     %TMP%
     set "ri=!tn!"
@@ -2265,6 +2371,10 @@ rem assign: designator (d*) := value on the operand stack
   %POP%
   for %%C in (!dt!) do set "ac=!TC%%C!"
   if "!ac!"=="R" set "ac=S"
+  if "!ac!"=="T" (
+    call :setval
+    set "ac=S"
+  )
   if "!dk!"=="c" (
     call :chtext
     %TMP%
@@ -2377,6 +2487,10 @@ set /a dp+=1
         call :convert !ct%dp%!
         for %%C in (!ct%dp%!) do set "cc%dp%=!TC%%C!"
         if "!cc%dp%!"=="R" set "cc%dp%=S"
+        if "!cc%dp%!"=="T" (
+          call :setval
+          set "cc%dp%=S"
+        )
         if "!cc%dp%!"=="S" (set "ca%dp%=!xv!") else if "!cc%dp%!"=="A" (
           if "!xq!"=="d" (set "ca%dp%=!@B!!xv!!@B!") else set "ca%dp%=!xv!"
         ) else if "!cc%dp%!"=="C" (
@@ -2464,7 +2578,7 @@ rem ===========================================================================
   ) else if /i "!bn!"=="clrscr" (
     echo(cls
     %ADV%
-  ) else if /i "!bn!"=="str" (call :b_str) else if /i "!bn!"=="val" (call :b_val) else if /i "!bn!"=="delete" (call :b_delete) else if /i "!bn!"=="insert" (call :b_insert) else (
+  ) else if /i "!bn!"=="include" (call :b_incl 0) else if /i "!bn!"=="exclude" (call :b_incl 1) else if /i "!bn!"=="str" (call :b_str) else if /i "!bn!"=="val" (call :b_val) else if /i "!bn!"=="delete" (call :b_delete) else if /i "!bn!"=="insert" (call :b_insert) else (
     call :err "unknown identifier '!bn!'"
   )
   exit /b 0
@@ -2671,6 +2785,39 @@ set /a dp+=1
   )
   %ADV%
   if "!idd%dp%!"=="0" (echo(set /a "!id%dp%!!io%dp%!=!nv%dp%!") else echo(for !@P!!@P!# in (!@B!!id%dp%!!@B!^) do set /a "!@P!!@P!#!io%dp%!=!nv%dp%!"
+  set /a dp-=1
+  exit /b 0
+)
+
+rem b_incl 0|1: include(s, x) / exclude(s, x)
+:b_incl
+set /a dp+=1
+(
+  set "ie%dp%=%1"
+  %ADV%
+  %ADV%
+  call :desig
+  if "!dd!"=="1" (
+    %TMP%
+    echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do set "!tn!=!@P!!@P!#"
+    set "dn=!tn!"
+  )
+  set "is%dp%=!dn!"
+  set "id%dp%=!dd!"
+  %ADV%
+  call :expr
+  %POP%
+  call :ifop
+  %ADV%
+  if "!id%dp%!"=="0" (
+    if "!ie%dp%!"=="0" (
+      echo(for !@P!!@P!# in (!io!^) do if "!@B!!is%dp%!: !@P!!@P!# =!@B!"=="!@B!!is%dp%!!@B!" set "!is%dp%!=!@B!!is%dp%!!@B!!@P!!@P!# "
+    ) else echo(for !@P!!@P!# in (!io!^) do set "!is%dp%!=!@B!!is%dp%!: !@P!!@P!# = !@B!"
+  ) else (
+    if "!ie%dp%!"=="0" (
+      echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!!is%dp%!!@B! !io!"^) do for /f "delims=" !@P!!@P!c in ("!@B!!@P!!@P!a!@B!"^) do if "!@B!!@P!!@P!a: !@P!!@P!b =!@B!"=="!@P!!@P!c" set "!@P!!@P!a=!@P!!@P!c!@P!!@P!b "
+    ) else echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!!is%dp%!!@B! !io!"^) do set "!@P!!@P!a=!@B!!@P!!@P!a: !@P!!@P!b = !@B!"
+  )
   set /a dp-=1
   exit /b 0
 )
