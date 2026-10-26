@@ -43,6 +43,11 @@ if defined USE_REAL (
   call :copylib REAL
   set "USE_HALT=1"
 ) >> "!PC_OUT!"
+if defined USE_FILE (
+  call :copylib FILE
+  set "USE_HALT=1"
+) >> "!PC_OUT!"
+if defined USE_SEOF call :copylib SEOF >> "!PC_OUT!"
 if defined USE_HALT call :copylib HALT >> "!PC_OUT!"
 type "!KF!" >> "!PC_OUT!"
 del "!KF!" 2>nul
@@ -365,6 +370,8 @@ set /a dp+=1
   for %%V in (!VL%sc%!) do call :varinit %%V
   for /l %%I in (1,1,!nic!) do if "!ICS%%I!"=="!sc!" echo(!IC%%I!
   if defined NEST!sc! echo(set "D!lev!=!@P!SP!@P!"
+  set /a "TOPDP=%dp%+2"
+  set "LBP=!bl%dp%!"
   call :compound
   if "!bs%dp%!"=="0" (
     echo(if defined OUT ^<nul set /p "=!@B!OUT!@B!"
@@ -1003,12 +1010,19 @@ set /a dp+=1
 (
   set "sv%dp%=!tmpn!"
   if "!tk!"=="N" (
+    if not "%dp%"=="!TOPDP!" call :err "labels are supported only on statements of the outermost begin-end"
+    echo(rem.
+    echo(!@R!
+    echo(:L!LBP!_!tv!
+    echo((
     %ADV%
     %ADV%
   )
   if "!tk!"=="K" (
     if "!tv!"=="begin" (call :compound) else if "!tv!"=="if" (call :s_if) else if "!tv!"=="while" (call :s_while) else if "!tv!"=="repeat" (call :s_repeat) else if "!tv!"=="for" (call :s_for) else if "!tv!"=="case" (call :s_case) else if "!tv!"=="with" (call :s_with) else if "!tv!"=="goto" (
-      call :err "goto is not supported"
+      %ADV%
+      echo(goto :L!LBP!_!tv!
+      %ADV%
     ) else echo(rem.
   ) else if "!tk!"=="I" (call :s_ident) else echo(rem.
   set "tmpn=!sv%dp%!"
@@ -2616,7 +2630,7 @@ rem ===========================================================================
   ) else if /i "!bn!"=="clrscr" (
     echo(cls
     %ADV%
-  ) else if /i "!bn!"=="setlength" (
+  ) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="setlength" (
     %ADV%
     %ADV%
     call :desig
@@ -2651,9 +2665,22 @@ rem b_write LN
 set /a dp+=1
 (
   set "wl%dp%=%1"
+  set "wf%dp%="
   %ADV%
   if "!tk!!tv!"=="O(" (
     %ADV%
+    if /i "!tk!!tv!"=="Ioutput" (
+      %ADV%
+      if "!tk!!tv!"=="O," %ADV%
+    )
+    call :isfile
+    if "!isf!"=="1" (
+      call :desig
+      call :fsel
+      set "wf%dp%=!fsx!"
+      echo(set "@FB="
+      if "!tk!!tv!"=="O," %ADV%
+    )
     for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
       call :expr
       %POP%
@@ -2715,12 +2742,15 @@ set /a dp+=1
         )
         set "wx%dp%=!@B!@w!@B!"
       )
-      echo(set "OUT=!@B!OUT!@B!!wx%dp%!"
+      if defined wf%dp% (echo(set "@FB=!@B!@FB!@B!!wx%dp%!") else echo(set "OUT=!@B!OUT!@B!!wx%dp%!"
       if "!tk!!tv!"=="O," %ADV%
     )
     %ADV%
   )
-  if "!wl%dp%!"=="1" (
+  if defined wf%dp% (
+    echo(!wf%dp%!
+    if "!wl%dp%!"=="1" (echo(call :@fwln) else echo(call :@fwrite
+  ) else if "!wl%dp%!"=="1" (
     echo(echo(!@B!OUT!@B!
     echo(set "OUT="
   )
@@ -2757,21 +2787,42 @@ set /a dp+=1
   exit /b 0
 )
 
-rem b_read LN
+rem b_read LN: read/readln from the console or from a text file
 :b_read
 set /a dp+=1
 (
   set "rl%dp%=%1"
+  set "rf%dp%="
+  set "rg%dp%=if not defined @INL (set "@IN=" !@A! set /p "@IN=!@B!OUT!@B!" !@A! set "OUT=" !@A! set "@INL=1"!@R!"
+  set "rt%dp%=RDTOK"
   %ADV%
   if "!tk!!tv!"=="O(" (
     %ADV%
+    if /i "!tk!!tv!"=="Iinput" (
+      %ADV%
+      if "!tk!!tv!"=="O," %ADV%
+    )
+    call :isfile
+    if "!isf!"=="1" (
+      call :desig
+      call :fsel
+      set "rf%dp%=!fsx!"
+      echo(set "@CI=!@B!@IN!@B!"
+      echo(set "@CL=!@B!@INL!@B!"
+      echo(!fsx!
+      echo(call :@fload
+      set "rg%dp%=if not defined @INL call :@fnext"
+      set "rt%dp%=RDTOKF"
+      if "!tk!!tv!"=="O," %ADV%
+    )
     for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
       call :desig
       for %%C in (!dt!) do (
         set "rc%dp%=!TC%%C!"
         set "ro%dp%=!TO%%C!"
       )
-      echo(if not defined @INL (set "@IN=" !@A! set /p "@IN=!@B!OUT!@B!" !@A! set "OUT=" !@A! set "@INL=1"!@R!
+      if defined rf%dp% echo(!rf%dp%!
+      echo(!rg%dp%!
       if "!rc%dp%!"=="S" (
         set "xv=!@B!@IN!@B!"
         set "xt=4"
@@ -2782,7 +2833,7 @@ set /a dp+=1
         echo(set "@IN="
       ) else if "!rc%dp%!"=="R" (
         set "USE_REAL=1"
-        call :copylib RDTOK
+        call :copylib !rt%dp%!
         echo(set "@w=!@B!@IT!@B!"
         echo(call :@rparse
         set "xv=!@B!@rr!@B!"
@@ -2802,7 +2853,7 @@ set /a dp+=1
         %PUSH%
         call :assign
       ) else (
-        call :copylib RDTOK
+        call :copylib !rt%dp%!
         set "xv=@IT"
         set "xt=1"
         set "xq=s"
@@ -2815,8 +2866,17 @@ set /a dp+=1
     %ADV%
   )
   if "!rl%dp%!"=="1" (
-    echo(if not defined @INL (set "@IN=" !@A! set /p "@IN=!@B!OUT!@B!" !@A! set "OUT="!@R!
+    if defined rf%dp% (
+      echo(!rf%dp%!
+      echo(if not defined @INL call :@fnext
+    ) else echo(if not defined @INL (set "@IN=" !@A! set /p "@IN=!@B!OUT!@B!" !@A! set "OUT="!@R!
     echo(set "@INL="
+  )
+  if defined rf%dp% (
+    echo(!rf%dp%!
+    echo(call :@fsave
+    echo(set "@IN=!@B!@CI!@B!"
+    echo(set "@INL=!@B!@CL!@B!"
   )
   set /a dp-=1
   exit /b 0
@@ -2874,6 +2934,104 @@ set /a dp+=1
       echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!!is%dp%!!@B! !io!"^) do for /f "delims=" !@P!!@P!c in ("!@B!!@P!!@P!a!@B!"^) do if "!@B!!@P!!@P!a: !@P!!@P!b =!@B!"=="!@P!!@P!c" set "!@P!!@P!a=!@P!!@P!c!@P!!@P!b "
     ) else echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!!is%dp%!!@B! !io!"^) do set "!@P!!@P!a=!@B!!@P!!@P!a: !@P!!@P!b = !@B!"
   )
+  set /a dp-=1
+  exit /b 0
+)
+
+rem fsel: after desig of a file variable, the text that selects it -> fsx
+:fsel
+(
+  set "USE_FILE=1"
+  if "!dd!"=="0" (set "fsx=set "@F=!dn!"") else set "fsx=set "@F=!@B!!dn!!@B!""
+  exit /b 0
+)
+
+rem isfile: is the current token a file variable followed by ',' or ')'? -> isf=1
+:isfile
+(
+  set "isf=0"
+  if "!tk!"=="I" (
+    set "lkn=!tv!" & %LOOKUP%
+    if defined fs for %%S in (!fs!) do for %%C in (!YT%%S!) do if "!TC%%C!"=="F" set "isf=1"
+  )
+  exit /b 0
+)
+
+rem b_file NAME: assign/reset/rewrite/append/close/erase/flush
+:b_file
+set /a dp+=1
+(
+  set "bf%dp%=%1"
+  %ADV%
+  %ADV%
+  call :desig
+  call :fsel
+  echo(!fsx!
+  if /i "!bf%dp%!"=="assign" (
+    %ADV%
+    call :expr
+    %POP%
+    call :convert 4
+    echo(set "@w=!xv!"
+    echo(call :@fassign
+  ) else if /i "!bf%dp%!"=="reset" (
+    echo(call :@freset
+  ) else if /i "!bf%dp%!"=="rewrite" (
+    echo(call :@frewrite
+  ) else if /i "!bf%dp%!"=="append" (
+    echo(call :@fappend
+  ) else if /i "!bf%dp%!"=="close" (
+    echo(call :@fclose
+  ) else if /i "!bf%dp%!"=="erase" (
+    echo(call :@ferase
+  )
+  for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" %ADV%
+  %ADV%
+  set /a dp-=1
+  exit /b 0
+)
+
+rem b_eof NAME: eof / eoln, with or without a file argument -> pushes boolean
+:b_eof
+set /a dp+=1
+(
+  set "be%dp%=%1"
+  set "bx%dp%="
+  if "!tk!!tv!"=="O(" (
+    %ADV%
+    call :isfile
+    if "!isf!"=="1" (
+      call :desig
+      call :fsel
+      set "bx%dp%=!fsx!"
+    ) else (
+      %ADV%
+    )
+    %ADV%
+  )
+  %TMP%
+  if defined bx%dp% (
+    echo(!bx%dp%!
+    if /i "!be%dp%!"=="eof" (
+      echo(call :@feof
+      echo(set "!tn!=!@B!@fe!@B!"
+    ) else (
+      echo(call :@fload
+      echo(set "!tn!=0"
+      echo(if "!@B!@IN!@B!"=="" set "!tn!=1"
+    )
+  ) else (
+    if /i "!be%dp%!"=="eof" (
+      set "USE_SEOF=1"
+      echo(call :@seof
+      echo(set "!tn!=!@B!@fe!@B!"
+    ) else (
+      echo(set "!tn!=0"
+      echo(if "!@B!@IN!@B!"=="" set "!tn!=1"
+    )
+  )
+  set "xv=!tn!" & set "xt=2" & set "xq=s" & set "xn=!tn!"
+  %PUSH%
   set /a dp-=1
   exit /b 0
 )
@@ -3092,6 +3250,10 @@ set /a dp+=1
   ) else if /i "!fn%dp%!"=="maxlongint" (
     set "xv=2147483647" & set "xt=1" & set "xq=c" & set "xn=" & set "fh%dp%=1"
     %PUSH%
+  )
+  if "!fh%dp%!"=="0" for %%W in (eof eoln) do if /i "!fn%dp%!"=="%%W" (
+    call :b_eof %%W
+    set "fh%dp%=1"
   )
   if "!fh%dp%!"=="0" for %%W in (low high) do if /i "!fn%dp%!"=="%%W" if "!tk!!tv!"=="O(" (
     call :lowhigh %%W
@@ -3678,6 +3840,119 @@ rem ===========================================================================
 ::#REAL: call :@rnorm
 ::#REAL: exit /b 0
 ::#REAL: )
+::#FILE: :@fassign
+::#FILE: (
+::#FILE: for %%f in (!@F!) do set "%%f=!@w!"
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@freset
+::#FILE: (
+::#FILE: for %%f in (!@F!) do (
+::#FILE: set "@fn=!%%f!"
+::#FILE: set "%%f#n=0"
+::#FILE: set "%%f#p=0"
+::#FILE: set "%%f#i="
+::#FILE: set "%%f#l="
+::#FILE: if not exist "!@fn!" (
+::#FILE: if defined OUT echo(!OUT!
+::#FILE: echo Runtime error 2: file not found: !@fn! 1>&2
+::#FILE: call :@halt 2>nul
+::#FILE: )
+::#FILE: for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!@fn!"') do set "%%f#n=%%c"
+::#FILE: <"!@fn!" (for /l %%i in (1,1,!%%f#n!) do (set "@fl=" & set /p "@fl=" & set "%%f_%%i=!@fl!"))
+::#FILE: )
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@frewrite
+::#FILE: (
+::#FILE: for %%f in (!@F!) do (
+::#FILE: set "@fn=!%%f!"
+::#FILE: set "%%f#b="
+::#FILE: break>"!@fn!"
+::#FILE: )
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@fappend
+::#FILE: (
+::#FILE: for %%f in (!@F!) do set "%%f#b="
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@fwrite
+::#FILE: (
+::#FILE: for %%f in (!@F!) do set "%%f#b=!%%f#b!!@FB!"
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@fwln
+::#FILE: (
+::#FILE: for %%f in (!@F!) do (
+::#FILE: set "@fn=!%%f!"
+::#FILE: set "@fl=!%%f#b!!@FB!"
+::#FILE: set "%%f#b="
+::#FILE: >>"!@fn!" echo(!@fl!
+::#FILE: )
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@fclose
+::#FILE: (
+::#FILE: for %%f in (!@F!) do if defined %%f#b (
+::#FILE: set "@fn=!%%f!"
+::#FILE: >>"!@fn!" <nul set /p "=!%%f#b!"
+::#FILE: set "%%f#b="
+::#FILE: )
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@fnext
+::#FILE: (
+::#FILE: for %%f in (!@F!) do (
+::#FILE: set /a "%%f#p+=1"
+::#FILE: for %%p in (!%%f#p!) do set "@IN=!%%f_%%p!"
+::#FILE: )
+::#FILE: set "@INL=1"
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@fload
+::#FILE: (
+::#FILE: for %%f in (!@F!) do (
+::#FILE: set "@IN=!%%f#i!"
+::#FILE: set "@INL=!%%f#l!"
+::#FILE: )
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@fsave
+::#FILE: (
+::#FILE: for %%f in (!@F!) do (
+::#FILE: set "%%f#i=!@IN!"
+::#FILE: set "%%f#l=!@INL!"
+::#FILE: )
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@feof
+::#FILE: (
+::#FILE: set "@fe=0"
+::#FILE: for %%f in (!@F!) do if !%%f#p! GEQ !%%f#n! if "!%%f#i!"=="" set "@fe=1"
+::#FILE: exit /b 0
+::#FILE: )
+::#FILE: :@ferase
+::#FILE: (
+::#FILE: for %%f in (!@F!) do del "!%%f!" 2>nul
+::#FILE: exit /b 0
+::#FILE: )
+::#SEOF: :@seof
+::#SEOF: (
+::#SEOF: set "@fe=0"
+::#SEOF: if not defined @INL if not defined @EOF (
+::#SEOF: cd .
+::#SEOF: set "@IN="
+::#SEOF: set /p "@IN=!OUT!"
+::#SEOF: set "OUT="
+::#SEOF: if errorlevel 1 (set "@EOF=1") else set "@INL=1"
+::#SEOF: )
+::#SEOF: if defined @EOF set "@fe=1"
+::#SEOF: exit /b 0
+::#SEOF: )
+::#RDTOKF: set "@IT="
+::#RDTOKF: for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$")
+::#RDTOKF: if not defined @IT (call :@fnext & for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$"))
 rem ---------------------------------------------------------------------------
 rem Powers of ten for the real-number runtime
 ::@T0:1
