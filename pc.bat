@@ -39,10 +39,12 @@ if defined USE_SCMP (
   call :copylib ORDC
 ) >> "!PC_OUT!"
 if defined USE_PAD call :copylib PAD >> "!PC_OUT!"
+if defined USE_MATH set "USE_REAL=1"
 if defined USE_REAL (
   call :copylib REAL
   set "USE_HALT=1"
 ) >> "!PC_OUT!"
+if defined USE_MATH call :copylib MATH >> "!PC_OUT!"
 if defined USE_FILE (
   call :copylib FILE
   set "USE_HALT=1"
@@ -3156,6 +3158,140 @@ set /a dp+=1
   exit /b 0
 )
 
+rem rfunc ROUTINE: real function of the popped argument
+:rfunc
+(
+  set "USE_MATH=1"
+  %POP%
+  call :toreal
+  echo(set "@ra=!xv!"
+  echo(call :%1
+  %TMP%
+  echo(set "!tn!=!@B!@rr!@B!"
+  set "xv=!@B!!tn!!@B!" & set "xt=5" & set "xq=s" & set "xn=!tn!"
+  %PUSH%
+  exit /b 0
+)
+
+rem b_power: power(x, y) = exp(y * ln(x)), exact loop for integer y
+:b_power
+set /a dp+=1
+(
+  set "USE_MATH=1"
+  %POP%
+  call :toreal
+  set "pa%dp%=!xv!"
+  %ADV%
+  call :expr
+  %POP%
+  for %%C in (!xt!) do set "pc%dp%=!TC%%C!"
+  if "!pc%dp%!"=="O" (
+    call :mat
+    if "!xq!"=="c" (set "pe%dp%=!xv!") else set "pe%dp%=!@B!!xn!!@B!"
+    %TMP%
+    set "pr%dp%=!tn!"
+    echo(set "!tn!=10000000:-7"
+    echo(set /a "@yp=!pe%dp%!"
+    echo(set "@yb=!pa%dp%!"
+    echo(if !@B!@yp!@B! LSS 0 (set "@ra=10000000:-7" !@A! set "@rb=!@B!@yb!@B!" !@A! call :@rdiv !@A! set "@yb=!@B!@rr!@B!" !@A! set /a "@yp=-@yp"!@R!
+    echo(for /l !@P!!@P!_ in (1,1,!@B!@yp!@B!^) do (set "@ra=!@B!!tn!!@B!" !@A! set "@rb=!@B!@yb!@B!" !@A! call :@rmul !@A! set "!tn!=!@B!@rr!@B!"!@R!
+  ) else (
+    call :toreal
+    echo(set "@ra=!pa%dp%!"
+    echo(call :@rln
+    echo(set "@ra=!@B!@rr!@B!"
+    echo(set "@rb=!xv!"
+    echo(call :@rmul
+    echo(set "@ra=!@B!@rr!@B!"
+    echo(call :@rexp
+    %TMP%
+    set "pr%dp%=!tn!"
+    echo(set "!tn!=!@B!@rr!@B!"
+  )
+  set "xv=!@B!!pr%dp%!!@B!" & set "xt=5" & set "xq=s" & set "xn=!pr%dp%!"
+  %PUSH%
+  set /a dp-=1
+  exit /b 0
+)
+
+rem b_minmax GTR|LSS: max/min of two values
+:b_minmax
+set /a dp+=1
+(
+  set "mo%dp%=%1"
+  %POP%
+  set "ma%dp%=!xv!"
+  set "mq%dp%=!xq!"
+  set "mt%dp%=!xt!"
+  set "mn%dp%=!xn!"
+  %ADV%
+  call :expr
+  %POP%
+  set "mr%dp%=0"
+  for %%C in (!xt! !mt%dp%!) do if "!TC%%C!"=="R" set "mr%dp%=1"
+  if "!mr%dp%!"=="1" (
+    call :toreal
+    set "mb%dp%=!xv!"
+    set "xv=!ma%dp%!" & set "xq=!mq%dp%!" & set "xt=!mt%dp%!" & set "xn=!mn%dp%!"
+    call :toreal
+    %TMP%
+    echo(set "!tn!=!xv!"
+    echo(set "@ra=!xv!"
+    echo(set "@rb=!mb%dp%!"
+    echo(call :@rcmp
+    if "!mo%dp%!"=="GTR" (echo(if !@B!@sc!@B! LSS 0 set "!tn!=!mb%dp%!") else echo(if !@B!@sc!@B! GTR 0 set "!tn!=!mb%dp%!"
+    set "xv=!@B!!tn!!@B!" & set "xt=5" & set "xq=s" & set "xn=!tn!"
+  ) else (
+    call :ifop
+    set "mb%dp%=!io!"
+    set "xv=!ma%dp%!" & set "xq=!mq%dp%!" & set "xt=!mt%dp%!" & set "xn=!mn%dp%!"
+    call :ifop
+    %TMP%
+    echo(set "!tn!=!io!"
+    echo(if !mb%dp%! !mo%dp%! !io! set "!tn!=!mb%dp%!"
+    set "xv=!tn!" & set "xt=1" & set "xq=s" & set "xn=!tn!"
+  )
+  %PUSH%
+  set /a dp-=1
+  exit /b 0
+)
+
+rem b_case 0|1: uppercase/lowercase of a string or a char
+:b_case
+(
+  %POP%
+  for %%C in (!xt!) do set "bc_=!TC%%C!"
+  if "!bc_!"=="O" (
+    call :mat
+    %TMP%
+    echo(set /a "!tn!=!xv!"
+    if "%1"=="0" (echo(if !@B!!tn!!@B! GEQ 97 if !@B!!tn!!@B! LEQ 122 set /a "!tn!-=32") else echo(if !@B!!tn!!@B! GEQ 65 if !@B!!tn!!@B! LEQ 90 set /a "!tn!+=32"
+    set "xv=!tn!" & set "xt=3" & set "xq=s" & set "xn=!tn!"
+  ) else (
+    %TMP%
+    echo(set "!tn!=!xv!"
+    if "%1"=="0" (
+      echo(for !@P!!@P!# in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z^) do set "!tn!=!@B!!tn!:!@P!!@P!#=!@P!!@P!#!@B!"
+    ) else echo(for !@P!!@P!# in (a b c d e f g h i j k l m n o p q r s t u v w x y z^) do set "!tn!=!@B!!tn!:!@P!!@P!#=!@P!!@P!#!@B!"
+    set "xv=!@B!!tn!!@B!" & set "xt=4" & set "xq=s" & set "xn=!tn!"
+  )
+  %PUSH%
+  exit /b 0
+)
+
+rem b_trim: remove leading and trailing spaces
+:b_trim
+(
+  %POP%
+  %TMP%
+  echo(set "!tn!=!xv!"
+  echo(for /l !@P!!@P!_ in (1,1,16^) do if "!@B!!tn!:~0,1!@B!"==" " for /l !@P!!@P!_ in (1,1,16^) do if "!@B!!tn!:~0,1!@B!"==" " set "!tn!=!@B!!tn!:~1!@B!"
+  echo(for /l !@P!!@P!_ in (1,1,16^) do if "!@B!!tn!:~-1!@B!"==" " for /l !@P!!@P!_ in (1,1,16^) do if "!@B!!tn!:~-1!@B!"==" " set "!tn!=!@B!!tn!:~0,-1!@B!"
+  set "xv=!@B!!tn!!@B!" & set "xt=4" & set "xq=s" & set "xn=!tn!"
+  %PUSH%
+  exit /b 0
+)
+
 rem lowhigh low|high: low(x)/high(x) for types, arrays, dynamic and open arrays
 :lowhigh
 set /a dp+=1
@@ -3356,6 +3492,38 @@ set /a dp+=1
         %TMP%
         echo(set "!tn!=!@B!@rr!@B!"
         set "xv=!@B!!tn!!@B!" & set "xq=s" & set "xn=!tn!" & set "xt=5"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="sin" (
+        call :rfunc @rsin
+      ) else if /i "!fn%dp%!"=="cos" (
+        call :rfunc @rcos
+      ) else if /i "!fn%dp%!"=="exp" (
+        call :rfunc @rexp
+      ) else if /i "!fn%dp%!"=="ln" (
+        call :rfunc @rln
+      ) else if /i "!fn%dp%!"=="arctan" (
+        call :rfunc @ratan
+      ) else if /i "!fn%dp%!"=="power" (
+        call :b_power
+      ) else if /i "!fn%dp%!"=="max" (
+        call :b_minmax GTR
+      ) else if /i "!fn%dp%!"=="min" (
+        call :b_minmax LSS
+      ) else if /i "!fn%dp%!"=="uppercase" (
+        call :b_case 0
+      ) else if /i "!fn%dp%!"=="lowercase" (
+        call :b_case 1
+      ) else if /i "!fn%dp%!"=="trim" (
+        call :b_trim
+      ) else if /i "!fn%dp%!"=="floattostr" (
+        %POP%
+        call :toreal
+        echo(set "@ra=!xv!"
+        echo(set /a "@wn=0, @wd=-1"
+        echo(call :@rfmt
+        %TMP%
+        echo(set "!tn!=!@B!@w:~1!@B!"
+        set "xv=!@B!!tn!!@B!" & set "xt=4" & set "xq=s" & set "xn=!tn!"
         %PUSH%
       ) else if /i "!fn%dp%!"=="trunc" (
         %POP%
@@ -3953,6 +4121,201 @@ rem ===========================================================================
 ::#RDTOKF: set "@IT="
 ::#RDTOKF: for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$")
 ::#RDTOKF: if not defined @IT (call :@fnext & for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$"))
+::#MATH: :@rexp
+::#MATH: (
+::#MATH: set "@ya=!@ra!"
+::#MATH: set "@yk=0"
+::#MATH: for /f "tokens=1,2 delims=:" %%a in ("!@ya!") do set /a "@xa=%%a, @xp=%%b"
+::#MATH: if !@xa! LSS 0 set /a "@xa=-@xa"
+::#MATH: for /l %%_ in (1,1,40) do if !@xp! GTR -9 (
+::#MATH: set "@ra=!@ya!"
+::#MATH: set "@rb=50000000:-8"
+::#MATH: call :@rmul
+::#MATH: set "@ya=!@rr!"
+::#MATH: set /a "@yk+=1"
+::#MATH: for /f "tokens=1,2 delims=:" %%a in ("!@ya!") do set /a "@xp=%%b"
+::#MATH: )
+::#MATH: set "@ys=10000000:-7"
+::#MATH: set "@yt=10000000:-7"
+::#MATH: for /l %%n in (1,1,12) do (
+::#MATH: set "@ra=!@yt!"
+::#MATH: set "@rb=!@ya!"
+::#MATH: call :@rmul
+::#MATH: set "@ra=!@rr!"
+::#MATH: set /a "@ri=%%n"
+::#MATH: call :@ri2r
+::#MATH: set "@rb=!@rr!"
+::#MATH: call :@rdiv
+::#MATH: set "@yt=!@rr!"
+::#MATH: set "@ra=!@ys!"
+::#MATH: set "@rb=!@yt!"
+::#MATH: call :@radd
+::#MATH: set "@ys=!@rr!"
+::#MATH: )
+::#MATH: for /l %%_ in (1,1,!@yk!) do (
+::#MATH: set "@ra=!@ys!"
+::#MATH: set "@rb=!@ys!"
+::#MATH: call :@rmul
+::#MATH: set "@ys=!@rr!"
+::#MATH: )
+::#MATH: set "@rr=!@ys!"
+::#MATH: exit /b 0
+::#MATH: )
+::#MATH: :@rln
+::#MATH: (
+::#MATH: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
+::#MATH: if !@xa! LEQ 0 (
+::#MATH: if defined OUT echo(!OUT!
+::#MATH: echo Runtime error 207: invalid floating point operation 1>&2
+::#MATH: call :@halt 2>nul
+::#MATH: )
+::#MATH: set /a "@yk=@xp+7"
+::#MATH: set /a "@xp=-7"
+::#MATH: if !@xa! GEQ 31622777 set /a "@yk+=1, @xp=-8"
+::#MATH: set "@ya=!@xa!:!@xp!"
+::#MATH: set "@ra=!@ya!"
+::#MATH: set "@rb=-10000000:-7"
+::#MATH: call :@radd
+::#MATH: set "@yn=!@rr!"
+::#MATH: set "@ra=!@ya!"
+::#MATH: set "@rb=10000000:-7"
+::#MATH: call :@radd
+::#MATH: set "@rb=!@rr!"
+::#MATH: set "@ra=!@yn!"
+::#MATH: call :@rdiv
+::#MATH: set "@yz=!@rr!"
+::#MATH: set "@ra=!@yz!"
+::#MATH: set "@rb=!@yz!"
+::#MATH: call :@rmul
+::#MATH: set "@yq=!@rr!"
+::#MATH: set "@ys=!@yz!"
+::#MATH: set "@yt=!@yz!"
+::#MATH: for /l %%n in (3,2,41) do (
+::#MATH: set "@ra=!@yt!"
+::#MATH: set "@rb=!@yq!"
+::#MATH: call :@rmul
+::#MATH: set "@yt=!@rr!"
+::#MATH: set /a "@ri=%%n"
+::#MATH: call :@ri2r
+::#MATH: set "@rb=!@rr!"
+::#MATH: set "@ra=!@yt!"
+::#MATH: call :@rdiv
+::#MATH: set "@ra=!@ys!"
+::#MATH: set "@rb=!@rr!"
+::#MATH: call :@radd
+::#MATH: set "@ys=!@rr!"
+::#MATH: )
+::#MATH: set "@ra=!@ys!"
+::#MATH: set "@rb=20000000:-7"
+::#MATH: call :@rmul
+::#MATH: set "@ys=!@rr!"
+::#MATH: set /a "@ri=@yk"
+::#MATH: call :@ri2r
+::#MATH: set "@ra=!@rr!"
+::#MATH: set "@rb=23025851:-7"
+::#MATH: call :@rmul
+::#MATH: set "@ra=!@rr!"
+::#MATH: set "@rb=!@ys!"
+::#MATH: call :@radd
+::#MATH: exit /b 0
+::#MATH: )
+::#MATH: :@rsin
+::#MATH: (
+::#MATH: set "@yx=!@ra!"
+::#MATH: set "@rb=62831853:-7"
+::#MATH: call :@rdiv
+::#MATH: set "@ra=!@rr!"
+::#MATH: call :@rround
+::#MATH: call :@ri2r
+::#MATH: set "@ra=!@rr!"
+::#MATH: set "@rb=62831853:-7"
+::#MATH: call :@rmul
+::#MATH: set "@ra=!@yx!"
+::#MATH: set "@rb=!@rr!"
+::#MATH: call :@rsub
+::#MATH: set "@yx=!@rr!"
+::#MATH: set "@ra=!@yx!"
+::#MATH: set "@rb=!@yx!"
+::#MATH: call :@rmul
+::#MATH: set "@yq=!@rr!"
+::#MATH: set "@ys=!@yx!"
+::#MATH: set "@yt=!@yx!"
+::#MATH: for /l %%n in (2,2,24) do (
+::#MATH: set "@ra=!@yt!"
+::#MATH: set "@rb=!@yq!"
+::#MATH: call :@rmul
+::#MATH: set "@yt=!@rr!"
+::#MATH: set /a "@ri=-%%n*(%%n+1)"
+::#MATH: call :@ri2r
+::#MATH: set "@rb=!@rr!"
+::#MATH: set "@ra=!@yt!"
+::#MATH: call :@rdiv
+::#MATH: set "@yt=!@rr!"
+::#MATH: set "@ra=!@ys!"
+::#MATH: set "@rb=!@yt!"
+::#MATH: call :@radd
+::#MATH: set "@ys=!@rr!"
+::#MATH: )
+::#MATH: set "@rr=!@ys!"
+::#MATH: exit /b 0
+::#MATH: )
+::#MATH: :@rcos
+::#MATH: (
+::#MATH: set "@rb=15707963:-7"
+::#MATH: call :@radd
+::#MATH: set "@ra=!@rr!"
+::#MATH: call :@rsin
+::#MATH: exit /b 0
+::#MATH: )
+::#MATH: :@ratan
+::#MATH: (
+::#MATH: set "@yx=!@ra!"
+::#MATH: set "@yk=0"
+::#MATH: for /l %%_ in (1,1,2) do (
+::#MATH: set "@ra=!@yx!"
+::#MATH: set "@rb=!@yx!"
+::#MATH: call :@rmul
+::#MATH: set "@ra=!@rr!"
+::#MATH: set "@rb=10000000:-7"
+::#MATH: call :@radd
+::#MATH: set "@ra=!@rr!"
+::#MATH: call :@rsqrt
+::#MATH: set "@ra=!@rr!"
+::#MATH: set "@rb=10000000:-7"
+::#MATH: call :@radd
+::#MATH: set "@rb=!@rr!"
+::#MATH: set "@ra=!@yx!"
+::#MATH: call :@rdiv
+::#MATH: set "@yx=!@rr!"
+::#MATH: set /a "@yk+=1"
+::#MATH: )
+::#MATH: set "@ra=!@yx!"
+::#MATH: set "@rb=!@yx!"
+::#MATH: call :@rmul
+::#MATH: set "@yq=!@rr!"
+::#MATH: set "@ys=!@yx!"
+::#MATH: set "@yt=!@yx!"
+::#MATH: for /l %%n in (3,2,29) do (
+::#MATH: set "@ra=!@yt!"
+::#MATH: set "@rb=!@yq!"
+::#MATH: call :@rmul
+::#MATH: set "@rr=!@rr!"
+::#MATH: if "!@rr:~0,1!"=="-" (set "@yt=!@rr:~1!") else set "@yt=-!@rr!"
+::#MATH: set /a "@ri=%%n"
+::#MATH: call :@ri2r
+::#MATH: set "@rb=!@rr!"
+::#MATH: set "@ra=!@yt!"
+::#MATH: call :@rdiv
+::#MATH: set "@ra=!@ys!"
+::#MATH: set "@rb=!@rr!"
+::#MATH: call :@radd
+::#MATH: set "@ys=!@rr!"
+::#MATH: )
+::#MATH: set "@ra=!@ys!"
+::#MATH: set "@rb=40000000:-7"
+::#MATH: call :@rmul
+::#MATH: exit /b 0
+::#MATH: )
 rem ---------------------------------------------------------------------------
 rem Powers of ten for the real-number runtime
 ::@T0:1
