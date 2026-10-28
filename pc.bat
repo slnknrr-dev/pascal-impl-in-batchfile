@@ -49,11 +49,16 @@ if defined USE_FILE (
   call :copylib FILE
   set "USE_HALT=1"
 ) >> "!PC_OUT!"
+if defined USE_BFILE (
+  call :copylib BFILE
+  set "USE_HALT=1"
+) >> "!PC_OUT!"
 if defined USE_SEOF call :copylib SEOF >> "!PC_OUT!"
 if defined USE_HALT call :copylib HALT >> "!PC_OUT!"
 type "!KF!" >> "!PC_OUT!"
 del "!KF!" 2>nul
 "%PC_FS%" /b /c:"::@C" /c:"::@O" /c:"::@T" "!PC_SELF!" >> "!PC_OUT!"
+if defined USE_BFILE "%PC_FS%" /b /c:"::@H" "!PC_SELF!" >> "!PC_OUT!"
 exit /b 0
 
 :usage
@@ -300,7 +305,7 @@ rem Inside pc.bat the special characters of generated code come from variables:
 rem   @B=!  @P=%  @Q="  @A=&  @R=)  @L=<  @G=>  @V=|  @C=^
 rem ===========================================================================
 :compile
-set /a tp=0, dp=0, xsp=0, osp=0, nk=0, nsym=0, nty=6, nsc=1, sc=1, lev=0, tmpn=0, nproc=0, nws=0, JF=0
+set /a tp=0, dp=0, xsp=0, osp=0, nk=0, nsym=0, nty=11, nsc=1, sc=1, lev=0, tmpn=0, nproc=0, nws=0, JF=0
 set "SCP1=0"
 set "CP=G_"
 set "LW="
@@ -310,6 +315,29 @@ for %%T in ("1=INT=O=I" "2=BOOL=O=B" "3=CHAR=O=C" "4=STR=S=" "5=REAL=R=" "6=TEXT
   set "TC%%a=%%c"
   set "TO%%a=%%d"
 )
+set "TT8=INT"
+set "TC8=O"
+set "TO8=I"
+set "TLO8=0"
+set "THI8=255"
+set "TT9=INT"
+set "TC9=O"
+set "TO9=I"
+set "TLO9=0"
+set "THI9=65535"
+set "TT10=INT"
+set "TC10=O"
+set "TO10=I"
+set "TLO10=-128"
+set "THI10=127"
+set "TT11=INT"
+set "TC11=O"
+set "TO11=I"
+set "TLO11=-32768"
+set "THI11=32767"
+for %%T in ("1=4" "2=1" "3=1" "4=256" "5=16" "8=1" "9=2" "10=1" "11=2") do for /f "tokens=1,2 delims==" %%a in (%%T) do set "TSZ%%a=%%b"
+set "TSG10=1"
+set "TSG11=1"
 set "TT7=SET"
 set "TC7=T"
 set "TEL7=1"
@@ -612,7 +640,11 @@ set /a dp+=1
       for %%S in (!fs!) do if "!YK%%S!"=="T" set "rt=!YT%%S!"
     )
     if not defined rt (
-      for %%W in (integer longint shortint byte word cardinal smallint int64 qword longword) do if /i "!tv!"=="%%W" set rt=1
+      for %%W in (integer longint cardinal int64 qword longword) do if /i "!tv!"=="%%W" set rt=1
+      if /i "!tv!"=="byte" set rt=8
+      if /i "!tv!"=="word" set rt=9
+      if /i "!tv!"=="shortint" set rt=10
+      if /i "!tv!"=="smallint" set rt=11
       if /i "!tv!"=="boolean" set rt=2
       if /i "!tv!"=="char" set rt=3
       if /i "!tv!"=="string" set rt=4
@@ -723,6 +755,7 @@ set /a dp+=1
     set "rt=!nty!"
   ) else if "!tk!!tv!"=="Kfile" (
     %ADV%
+    set "rt=8"
     if "!tk!!tv!"=="Kof" (
       %ADV%
       call :ptype
@@ -730,6 +763,8 @@ set /a dp+=1
     set /a nty+=1
     set "TT!nty!=FILE"
     set "TC!nty!=F"
+    set "TFB!nty!=1"
+    set "TEL!nty!=!rt!"
     set "rt=!nty!"
   ) else call :subrange
   set "rt%dp%=!rt!"
@@ -1917,7 +1952,7 @@ rem cindex: index a string constant (popped) with [expr] -> char operand
   %POP%
   %TMP%
   set "ci_=!tn!"
-  echo(set "!tn!=!xv!"
+  echo(set "!tn!=.!xv!"
   %ADV%
   call :expr
   %POP%
@@ -1925,7 +1960,7 @@ rem cindex: index a string constant (popped) with [expr] -> char operand
   %ADV%
   %TMP%
   set "ri=!tn!"
-  echo(set /a "!tn!=!io!-1"
+  echo(set /a "!tn!=!io!"
   echo(for !@P!!@P!# in (!@B!!ri!!@B!^) do set "@ch=!@B!!ci_!:~!@P!!@P!#,1!@B!"
   call :copylib ORD
   %TMP%
@@ -2356,12 +2391,9 @@ rem readdesig: push the value of the designator
   if "!dk!"=="c" (
     %TMP%
     set "ri=!tn!"
-    echo(set /a "!tn!=!sbi!-1"
-    if "!sbd!"=="0" (
-      echo(for !@P!!@P!# in (!@B!!ri!!@B!^) do set "@ch=!@B!!sbn!:~!@P!!@P!#,1!@B!"
-    ) else (
-      echo(for /f "tokens=1,2" !@P!!@P!# in ("!@B!!sbn!!@B! !@B!!ri!!@B!"^) do set "@ch=!@B!!@P!!@P!#:~!@P!!@P!$,1!@B!"
-    )
+    echo(set /a "!tn!=!sbi!"
+    if "!sbd!"=="0" (echo(set "@sq=.!@B!!sbn!!@B!") else echo(for !@P!!@P!# in (!@B!!sbn!!@B!^) do set "@sq=.!@B!!@P!!@P!#!@B!"
+    echo(for !@P!!@P!# in (!@B!!ri!!@B!^) do set "@ch=!@B!@sq:~!@P!!@P!#,1!@B!"
     call :copylib ORD
     %TMP%
     echo(set "!tn!=!@B!@rd!@B!"
@@ -2426,11 +2458,13 @@ rem assign: designator (d*) := value on the operand stack
     set "ri=!tn!"
     echo(set /a "!tn!=!sbi!-1"
     %TMP%
-    echo(set /a "!tn!=!ri!+1"
+    echo(set /a "!tn!=!ri!+2"
     if "!sbd!"=="0" (
-      echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!!ri!!@B! !@B!!tn!!@B!"^) do set "!sbn!=!@B!!sbn!:~0,!@P!!@P!a!@B!!xv!!@B!!sbn!:~!@P!!@P!b!@B!"
+      echo(set "@sq=.!@B!!sbn!!@B!"
+      echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!!ri!!@B! !@B!!tn!!@B!"^) do set "!sbn!=!@B!@sq:~1,!@P!!@P!a!@B!!xv!!@B!@sq:~!@P!!@P!b!@B!"
     ) else (
-      echo(for /f "tokens=1-3" !@P!!@P!a in ("!@B!!sbn!!@B! !@B!!ri!!@B! !@B!!tn!!@B!"^) do set "!@P!!@P!a=!@B!!@P!!@P!a:~0,!@P!!@P!b!@B!!xv!!@B!!@P!!@P!a:~!@P!!@P!c!@B!"
+      echo(for !@P!!@P!# in (!@B!!sbn!!@B!^) do set "@sq=.!@B!!@P!!@P!#!@B!"
+      echo(for /f "tokens=1-3" !@P!!@P!a in ("!@B!!sbn!!@B! !@B!!ri!!@B! !@B!!tn!!@B!"^) do set "!@P!!@P!a=!@B!@sq:~1,!@P!!@P!b!@B!!xv!!@B!@sq:~!@P!!@P!c!@B!"
     )
   ) else if "!ac!"=="S" (
     call :convert !dt!
@@ -2632,7 +2666,7 @@ rem ===========================================================================
   ) else if /i "!bn!"=="clrscr" (
     echo(cls
     %ADV%
-  ) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="setlength" (
+  ) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
     %ADV%
     %ADV%
     call :desig
@@ -2682,6 +2716,14 @@ set /a dp+=1
       set "wf%dp%=!fsx!"
       echo(set "@FB="
       if "!tk!!tv!"=="O," %ADV%
+      for %%C in (!dt!) do if "!TFB%%C!"=="1" (
+        set "USE_BFILE=1"
+        set "bet=!TEL%%C!"
+        call :b_bio W
+        set "wf%dp%="
+        set "wl%dp%=0"
+        set "wb%dp%=1"
+      )
     )
     for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
       call :expr
@@ -2756,6 +2798,7 @@ set /a dp+=1
     echo(echo(!@B!OUT!@B!
     echo(set "OUT="
   )
+  set "wb%dp%="
   set /a dp-=1
   exit /b 0
 )
@@ -2794,6 +2837,7 @@ rem b_read LN: read/readln from the console or from a text file
 set /a dp+=1
 (
   set "rl%dp%=%1"
+  set "rb%dp%="
   set "rf%dp%="
   set "rg%dp%=if not defined @INL (set "@IN=" !@A! set /p "@IN=!@B!OUT!@B!" !@A! set "OUT=" !@A! set "@INL=1"!@R!"
   set "rt%dp%=RDTOK"
@@ -2808,6 +2852,7 @@ set /a dp+=1
     if "!isf!"=="1" (
       call :desig
       call :fsel
+      for %%C in (!dt!) do if "!TFB%%C!"=="1" set "rb%dp%=!TEL%%C!"
       set "rf%dp%=!fsx!"
       echo(set "@CI=!@B!@IN!@B!"
       echo(set "@CL=!@B!@INL!@B!"
@@ -2816,6 +2861,12 @@ set /a dp+=1
       set "rg%dp%=if not defined @INL call :@fnext"
       set "rt%dp%=RDTOKF"
       if "!tk!!tv!"=="O," %ADV%
+    )
+    if defined rb%dp% (
+      set "USE_BFILE=1"
+      set "bet=!rb%dp%!"
+      call :b_bio R
+      set "rl%dp%=0"
     )
     for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
       call :desig
@@ -2969,6 +3020,11 @@ set /a dp+=1
   call :desig
   call :fsel
   echo(!fsx!
+  set "fb%dp%="
+  for %%C in (!dt!) do if "!TFB%%C!"=="1" (
+    set "fb%dp%=!TEL%%C!"
+    set "USE_BFILE=1"
+  )
   if /i "!bf%dp%!"=="assign" (
     %ADV%
     call :expr
@@ -2976,6 +3032,17 @@ set /a dp+=1
     call :convert 4
     echo(set "@w=!xv!"
     echo(call :@fassign
+  ) else if defined fb%dp% (
+    if /i "!bf%dp%!"=="reset" echo(call :@breset
+    if /i "!bf%dp%!"=="rewrite" echo(call :@brewrite
+    if /i "!bf%dp%!"=="close" echo(call :@bclose
+    if /i "!bf%dp%!"=="erase" echo(call :@ferase
+    if /i "!bf%dp%!"=="seek" (
+      %ADV%
+      call :expr
+      %POP%
+      echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "!@P!!@P!f#p=!xv!"
+    )
   ) else if /i "!bf%dp%!"=="reset" (
     echo(call :@freset
   ) else if /i "!bf%dp%!"=="rewrite" (
@@ -3006,6 +3073,11 @@ set /a dp+=1
       call :desig
       call :fsel
       set "bx%dp%=!fsx!"
+      set "by%dp%="
+      for %%C in (!dt!) do if "!TFB%%C!"=="1" (
+        call :tsize !TEL%%C!
+        set "by%dp%=!tsz!"
+      )
     ) else (
       %ADV%
     )
@@ -3014,7 +3086,13 @@ set /a dp+=1
   %TMP%
   if defined bx%dp% (
     echo(!bx%dp%!
-    if /i "!be%dp%!"=="eof" (
+    if defined by%dp% (
+      if /i "!be%dp%!"=="filesize" (echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "!tn!=!@P!!@P!f#n/!by%dp%!") else if /i "!be%dp%!"=="filepos" (echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "!tn!=!@P!!@P!f#p") else (
+        echo(set "!tn!=0"
+        echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "@bv=!@P!!@P!f#p*!by%dp%!"
+        echo(for !@P!!@P!f in (!@B!@F!@B!^) do if !@B!@bv!@B! GEQ !@B!!@P!!@P!f#n!@B! set "!tn!=1"
+      )
+    ) else     if /i "!be%dp%!"=="eof" (
       echo(call :@feof
       echo(set "!tn!=!@B!@fe!@B!"
     ) else (
@@ -3033,7 +3111,172 @@ set /a dp+=1
     )
   )
   set "xv=!tn!" & set "xt=2" & set "xq=s" & set "xn=!tn!"
+  if /i "!be%dp%!"=="filesize" set "xt=1"
+  if /i "!be%dp%!"=="filepos" set "xt=1"
   %PUSH%
+  set /a dp-=1
+  exit /b 0
+)
+
+rem tsize TYPE -> tsz (bytes of a typed-file element)
+:tsize
+set /a dp+=1
+(
+  set "zc%dp%=!TC%1!"
+  set "tsz=!TSZ%1!"
+  if not defined tsz (
+    if "!zc%dp%!"=="A" (
+      set /a "zn%dp%=THI%1-TLO%1+1"
+      call :tsize !TEL%1!
+      set /a "tsz*=zn%dp%"
+    ) else if "!zc%dp%!"=="C" (
+      set "zs%dp%=0"
+      for %%F in (!TFL%1!) do (
+        call :tsize !TF%1_%%F!
+        set /a "zs%dp%+=tsz"
+      )
+      set "tsz=!zs%dp%!"
+    ) else (
+      set "tsz=4"
+      if !TLO%1! GEQ 0 if !THI%1! LEQ 255 set "tsz=1"
+    )
+  )
+  set "tz%dp%=!tsz!"
+  set /a dp-=1
+  set "tsz=!tz%dp%!"
+  exit /b 0
+)
+
+rem bser TYPE DEPTH MODE: (de)serialize the value named bsn<DEPTH> at @bo
+:bser
+set /a dp+=1
+(
+  set "bq%dp%=%2"
+  set "bc%dp%=!TC%1!"
+  if "!bc%dp%!"=="A" (
+    set /a "bm%dp%=THI%1-TLO%1, bj%dp%=%2+1"
+    set "bl%dp%=hijklmno"
+    for %%K in (%2) do set "bl%dp%=!bl%dp%:~%%K,1!"
+    echo(for /l !@P!!@P!!bl%dp%! in (0,1,!bm%dp%!^) do (
+    for %%J in (!bj%dp%!) do (
+      set "bsn%%J=!bsn%2!_!@P!!@P!!bl%dp%!"
+      call :bser !TEL%1! %%J %3
+    )
+    echo(!@R!
+  ) else if "!bc%dp%!"=="C" (
+    set /a "bj%dp%=%2+1"
+    for %%F in (!TFL%1!) do for %%J in (!bj%dp%!) do (
+      set "bsn%%J=!bsn%2!_%%F"
+      call :bser !TF%1_%%F! %%J %3
+    )
+  ) else if "!bc%dp%!"=="S" (
+    if "%3"=="W" (
+      echo(set "@bs=!@B!!bsn%2!!@B!"
+      echo(call :@bwstr
+    ) else (
+      echo(call :@brstr
+      echo(set "!bsn%2!=!@B!@bs!@B!"
+    )
+  ) else if "!bc%dp%!"=="R" (
+    if "%3"=="W" (
+      echo(set "@bs=!@B!!bsn%2!!@B!"
+      echo(call :@bwreal
+    ) else (
+      echo(call :@brreal
+      echo(set "!bsn%2!=!@B!@bs!@B!"
+    )
+  ) else (
+    call :tsize %1
+    set /a "bz%dp%=tsz-1"
+    if "%3"=="R" echo(set "@bv=0"
+    for /l %%K in (0,1,!bz%dp%!) do (
+      set /a "bs%dp%=%%K*8"
+      if "%3"=="W" (
+        echo(for /f "tokens=1,2" !@P!!@P!f in ("!@B!@F!@B! !@B!@bo!@B!"^) do set /a "!@P!!@P!f_!@P!!@P!g=(!bsn%2!!@G!!@G!!bs%dp%!)!@A!255, @bo+=1"
+      ) else (
+        echo(for /f "tokens=1,2" !@P!!@P!f in ("!@B!@F!@B! !@B!@bo!@B!"^) do set /a "@bv!@V!=!@P!!@P!f_!@P!!@P!g!@L!!@L!!bs%dp%!, @bo+=1"
+      )
+    )
+    if "%3"=="R" (
+      if "!TSG%1!"=="1" if "!tsz!"=="1" echo(if !@B!@bv!@B! GEQ 128 set /a "@bv-=256"
+      if "!TSG%1!"=="1" if "!tsz!"=="2" echo(if !@B!@bv!@B! GEQ 32768 set /a "@bv-=65536"
+      echo(set /a "!bsn%2!=@bv"
+    )
+  )
+  set /a dp-=1
+  exit /b 0
+)
+
+rem b_bio W|R: write/read for a typed (binary) file; file selected by fsx, element type bet
+:b_bio
+set /a dp+=1
+(
+  set "bw%dp%=%1"
+  set "bt%dp%=!bet!"
+  set "bf%dp%=!fsx!"
+  call :tsize !bet!
+  set "bz%dp%=!tsz!"
+  for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
+    %TMP%
+    set "bn%dp%=!tn!"
+    for %%C in (!bt%dp%!) do set "bk%dp%=!TC%%C!"
+    if "!bw%dp%!"=="W" (
+      call :expr
+      %POP%
+      if "!bk%dp%!"=="A" (
+        if "!xq!"=="d" (set "ecs=!@B!!xv!!@B!") else set "ecs=!xv!"
+        set "ecd=!bn%dp%!"
+        set "ect=!bt%dp%!"
+        call :emitcopy
+      ) else if "!bk%dp%!"=="C" (
+        if "!xq!"=="d" (set "ecs=!@B!!xv!!@B!") else set "ecs=!xv!"
+        set "ecd=!bn%dp%!"
+        set "ect=!bt%dp%!"
+        call :emitcopy
+      ) else (
+        call :convert !bt%dp%!
+        if "!bk%dp%!"=="O" (echo(set /a "!bn%dp%!=!xv!") else echo(set "!bn%dp%!=!xv!"
+      )
+    ) else (
+      call :desig
+      set "rn%dp%=!dn!"
+      set "rd%dp%=!dd!"
+      set "rt%dp%=!dt!"
+      set "rk%dp%=!dk!"
+    )
+    echo(!bf%dp%!
+    echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "@bo=!@P!!@P!f#p*!bz%dp%!"
+    set "bsn1=!bn%dp%!"
+    call :bser !bt%dp%! 1 !bw%dp%!
+    if "!bw%dp%!"=="W" (
+      echo(for !@P!!@P!f in (!@B!@F!@B!^) do (set /a "!@P!!@P!f#p+=1" !@A! set "!@P!!@P!f#w=1" !@A! if !@B!@bo!@B! GTR !@B!!@P!!@P!f#n!@B! set "!@P!!@P!f#n=!@B!@bo!@B!"!@R!
+    ) else (
+      echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "!@P!!@P!f#p+=1"
+      set "dn=!rn%dp%!"
+      set "dd=!rd%dp%!"
+      set "dt=!rt%dp%!"
+      set "dk=!rk%dp%!"
+      if "!bk%dp%!"=="A" (
+        if "!dd!"=="0" (set "ecd=!dn!") else set "ecd=!@B!!dn!!@B!"
+        set "ecs=!bn%dp%!"
+        set "ect=!bt%dp%!"
+        call :emitcopy
+      ) else if "!bk%dp%!"=="C" (
+        if "!dd!"=="0" (set "ecd=!dn!") else set "ecd=!@B!!dn!!@B!"
+        set "ecs=!bn%dp%!"
+        set "ect=!bt%dp%!"
+        call :emitcopy
+      ) else (
+        set "xn=!bn%dp%!"
+        set "xt=!bt%dp%!"
+        set "xq=s"
+        if "!bk%dp%!"=="O" (set "xv=!bn%dp%!") else set "xv=!@B!!bn%dp%!!@B!"
+        %PUSH%
+        call :assign
+      )
+    )
+    if "!tk!!tv!"=="O," %ADV%
+  )
   set /a dp-=1
   exit /b 0
 )
@@ -3119,12 +3362,15 @@ set /a dp+=1
   %ADV%
   call :expr
   %POP%
-  echo(set /a "@i=!di%dp%!-1, @k=!di%dp%!-1+!xv!"
+  echo(set /a "@i=!di%dp%!-1, @k=!di%dp%!+!xv!"
+  echo(if !@B!@i!@B! LSS 0 set "@i=0"
   %ADV%
   if "!dd%dp%!"=="0" (
-    echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!@i!@B! !@B!@k!@B!"^) do set "!dn%dp%!=!@B!!dn%dp%!:~0,!@P!!@P!a!@B!!@B!!dn%dp%!:~!@P!!@P!b!@B!"
+    echo(set "@sq=.!@B!!dn%dp%!!@B!"
+    echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!@i!@B! !@B!@k!@B!"^) do set "!dn%dp%!=!@B!@sq:~1,!@P!!@P!a!@B!!@B!@sq:~!@P!!@P!b!@B!"
   ) else (
-    echo(for /f "tokens=1-3" !@P!!@P!a in ("!@B!!dn%dp%!!@B! !@B!@i!@B! !@B!@k!@B!"^) do set "!@P!!@P!a=!@B!!@P!!@P!a:~0,!@P!!@P!b!@B!!@B!!@P!!@P!a:~!@P!!@P!c!@B!"
+    echo(for !@P!!@P!# in (!@B!!dn%dp%!!@B!^) do set "@sq=.!@B!!@P!!@P!#!@B!"
+    echo(for /f "tokens=1-3" !@P!!@P!a in ("!@B!!dn%dp%!!@B! !@B!@i!@B! !@B!@k!@B!"^) do set "!@P!!@P!a=!@B!@sq:~1,!@P!!@P!b!@B!!@B!@sq:~!@P!!@P!c!@B!"
   )
   set /a dp-=1
   exit /b 0
@@ -3147,12 +3393,15 @@ set /a dp+=1
   %ADV%
   call :expr
   %POP%
-  echo(set /a "@i=!xv!-1"
+  echo(set /a "@i=!xv!-1, @k=!xv!"
+  echo(if !@B!@i!@B! LSS 0 set /a "@i=0, @k=1"
   %ADV%
   if "!dd%dp%!"=="0" (
-    echo(for !@P!!@P!a in (!@B!@i!@B!^) do set "!dn%dp%!=!@B!!dn%dp%!:~0,!@P!!@P!a!@B!!@B!@w!@B!!@B!!dn%dp%!:~!@P!!@P!a!@B!"
+    echo(set "@sq=.!@B!!dn%dp%!!@B!"
+    echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!@i!@B! !@B!@k!@B!"^) do set "!dn%dp%!=!@B!@sq:~1,!@P!!@P!a!@B!!@B!@w!@B!!@B!@sq:~!@P!!@P!b!@B!"
   ) else (
-    echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!!dn%dp%!!@B! !@B!@i!@B!"^) do set "!@P!!@P!a=!@B!!@P!!@P!a:~0,!@P!!@P!b!@B!!@B!@w!@B!!@B!!@P!!@P!a:~!@P!!@P!b!@B!"
+    echo(for !@P!!@P!# in (!@B!!dn%dp%!!@B!^) do set "@sq=.!@B!!@P!!@P!#!@B!"
+    echo(for /f "tokens=1-3" !@P!!@P!a in ("!@B!!dn%dp%!!@B! !@B!@i!@B! !@B!@k!@B!"^) do set "!@P!!@P!a=!@B!@sq:~1,!@P!!@P!b!@B!!@B!@w!@B!!@B!@sq:~!@P!!@P!c!@B!"
   )
   set /a dp-=1
   exit /b 0
@@ -3271,8 +3520,8 @@ rem b_case 0|1: uppercase/lowercase of a string or a char
     %TMP%
     echo(set "!tn!=!xv!"
     if "%1"=="0" (
-      echo(for !@P!!@P!# in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z^) do set "!tn!=!@B!!tn!:!@P!!@P!#=!@P!!@P!#!@B!"
-    ) else echo(for !@P!!@P!# in (a b c d e f g h i j k l m n o p q r s t u v w x y z^) do set "!tn!=!@B!!tn!:!@P!!@P!#=!@P!!@P!#!@B!"
+      echo(if defined !tn! for !@P!!@P!# in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z^) do set "!tn!=!@B!!tn!:!@P!!@P!#=!@P!!@P!#!@B!"
+    ) else echo(if defined !tn! for !@P!!@P!# in (a b c d e f g h i j k l m n o p q r s t u v w x y z^) do set "!tn!=!@B!!tn!:!@P!!@P!#=!@P!!@P!#!@B!"
     set "xv=!@B!!tn!!@B!" & set "xt=4" & set "xq=s" & set "xn=!tn!"
   )
   %PUSH%
@@ -3387,7 +3636,7 @@ set /a dp+=1
     set "xv=2147483647" & set "xt=1" & set "xq=c" & set "xn=" & set "fh%dp%=1"
     %PUSH%
   )
-  if "!fh%dp%!"=="0" for %%W in (eof eoln) do if /i "!fn%dp%!"=="%%W" (
+  if "!fh%dp%!"=="0" for %%W in (eof eoln filesize filepos) do if /i "!fn%dp%!"=="%%W" (
     call :b_eof %%W
     set "fh%dp%=1"
   )
@@ -3636,9 +3885,9 @@ set /a dp+=1
           %POP%
           set "fk%dp%=!xv!"
         )
-        echo(set "@s=!fa%dp%!"
-        echo(set /a "@i=!fb%dp%!-1, @k=!fk%dp%!"
-        echo(if !@B!@i!@B! LSS 0 set "@i=0"
+        echo(set "@s=.!fa%dp%!"
+        echo(set /a "@i=!fb%dp%!, @k=!fk%dp%!"
+        echo(if !@B!@i!@B! LSS 1 set "@i=1"
         echo(if !@B!@k!@B! LSS 0 set "@k=0"
         %TMP%
         echo(for /f "tokens=1,2" !@P!!@P!a in ("!@B!@i!@B! !@B!@k!@B!"^) do set "!tn!=!@B!@s:~!@P!!@P!a,!@P!!@P!b!@B!"
@@ -3741,7 +3990,9 @@ rem ===========================================================================
 ::#SCMP: :@scmp
 ::#SCMP: (
 ::#SCMP: set "@sc=0"
-::#SCMP: for /l %%_ in (0,1,255) do if !@sc!==0 if not "!@sa:~%%_,1!"=="!@sb:~%%_,1!" (
+::#SCMP: set "@sa=.!@sa!"
+::#SCMP: set "@sb=.!@sb!"
+::#SCMP: for /l %%_ in (1,1,256) do if !@sc!==0 if not "!@sa:~%%_,1!"=="!@sb:~%%_,1!" (
 ::#SCMP: set "@ch=!@sa:~%%_,1!"
 ::#SCMP: call :@rddc
 ::#SCMP: set "@sx=!@rd!"
@@ -3819,9 +4070,9 @@ rem ===========================================================================
 ::#REAL: set "@xs=1"
 ::#REAL: if !@xa! LSS 0 set /a "@xa=-@xa, @xs=-@xs"
 ::#REAL: if !@xb! LSS 0 set /a "@xb=-@xb, @xs=-@xs"
-::#REAL: set /a "@h1=@xa/10000, @l1=@xa%%10000, @h2=@xb/10000, @l2=@xb%%10000"
-::#REAL: set /a "@xt=@h1*@l2+@l1*@h2+(@l1*@l2)/10000"
-::#REAL: set /a "@xm=@h1*@h2+@xt/10000, @xr=@xt%%10000, @xe=@xp+@xq+8"
+::#REAL: set /a "@xh1=@xa/10000, @xl1=@xa%%10000, @xh2=@xb/10000, @xl2=@xb%%10000"
+::#REAL: set /a "@xt=@xh1*@xl2+@xl1*@xh2+(@xl1*@xl2)/10000"
+::#REAL: set /a "@xm=@xh1*@xh2+@xt/10000, @xr=@xt%%10000, @xe=@xp+@xq+8"
 ::#REAL: if !@xm! LSS 10000000 set /a "@xm=@xm*10+@xr/1000, @xr=(@xr%%1000)*10, @xe-=1"
 ::#REAL: if !@xr! GEQ 5000 set /a "@xm+=1"
 ::#REAL: set /a "@xm*=@xs"
@@ -3969,6 +4220,8 @@ rem ===========================================================================
 ::#REAL: )
 ::#REAL: :@rparse
 ::#REAL: (
+::#REAL: set "@rr=0:0"
+::#REAL: if not defined @w exit /b 0
 ::#REAL: set "@xt=!@w: =!"
 ::#REAL: set "@xs=1"
 ::#REAL: if "!@xt:~0,1!"=="-" (
@@ -4316,6 +4569,142 @@ rem ===========================================================================
 ::#MATH: call :@rmul
 ::#MATH: exit /b 0
 ::#MATH: )
+::#BFILE: :@breset
+::#BFILE: (
+::#BFILE: for %%f in (!@F!) do (
+::#BFILE: set "@fn=!%%f!"
+::#BFILE: set "%%f#n=0"
+::#BFILE: set "%%f#p=0"
+::#BFILE: set "%%f#w="
+::#BFILE: if not exist "!@fn!" (
+::#BFILE: if defined OUT echo(!OUT!
+::#BFILE: echo Runtime error 2: file not found: !@fn! 1>&2
+::#BFILE: call :@halt 2>nul
+::#BFILE: )
+::#BFILE: for %%s in ("!@fn!") do set "@bsz=%%~zs"
+::#BFILE: if not "!@bsz!"=="0" (
+::#BFILE: set "@bh=!TEMP!\pc_b!RANDOM!!RANDOM!.hex"
+::#BFILE: %SystemRoot%\System32\certutil.exe -f -encodehex "!@fn!" "!@bh!" 4 >nul
+::#BFILE: for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!@bh!"') do set "@bl=%%c"
+::#BFILE: <"!@bh!" (for /l %%i in (1,1,!@bl!) do (
+::#BFILE: set "@fl="
+::#BFILE: set /p "@fl="
+::#BFILE: for %%h in (!@fl!) do (
+::#BFILE: set /a "%%f_!%%f#n!=0x%%h"
+::#BFILE: set /a "%%f#n+=1"
+::#BFILE: )
+::#BFILE: ))
+::#BFILE: del "!@bh!" 2>nul
+::#BFILE: )
+::#BFILE: )
+::#BFILE: exit /b 0
+::#BFILE: )
+::#BFILE: :@brewrite
+::#BFILE: (
+::#BFILE: for %%f in (!@F!) do (
+::#BFILE: set "%%f#n=0"
+::#BFILE: set "%%f#p=0"
+::#BFILE: set "%%f#w=1"
+::#BFILE: )
+::#BFILE: exit /b 0
+::#BFILE: )
+::#BFILE: :@bclose
+::#BFILE: (
+::#BFILE: for %%f in (!@F!) do if defined %%f#w (
+::#BFILE: set "@fn=!%%f!"
+::#BFILE: set "@bh=!TEMP!\pc_b!RANDOM!!RANDOM!.hex"
+::#BFILE: set "@fl="
+::#BFILE: set "@bk=0"
+::#BFILE: set /a "@bm=%%f#n-1"
+::#BFILE: (for /l %%i in (0,1,!@bm!) do (
+::#BFILE: for %%v in (!%%f_%%i!) do set "@fl=!@fl! !@H%%v!"
+::#BFILE: set /a "@bk+=1"
+::#BFILE: if !@bk!==16 (
+::#BFILE: echo(!@fl!
+::#BFILE: set "@fl="
+::#BFILE: set "@bk=0"
+::#BFILE: )
+::#BFILE: )
+::#BFILE: if defined @fl echo(!@fl!
+::#BFILE: ) >"!@bh!"
+::#BFILE: if !%%f#n!==0 (break>"!@fn!") else %SystemRoot%\System32\certutil.exe -f -decodehex "!@bh!" "!@fn!" >nul
+::#BFILE: del "!@bh!" 2>nul
+::#BFILE: set "%%f#w="
+::#BFILE: )
+::#BFILE: exit /b 0
+::#BFILE: )
+::#BFILE: :@bwstr
+::#BFILE: (
+::#BFILE: set "@bt=#!@bs!"
+::#BFILE: set "@bk=0"
+::#BFILE: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@bt:~%%#,1!"=="" (set /a "@bk+=%%#" & set "@bt=!@bt:~%%#!")
+::#BFILE: if !@bk! GTR 255 set "@bk=255"
+::#BFILE: for %%f in (!@F!) do (
+::#BFILE: set /a "%%f_!@bo!=@bk"
+::#BFILE: set /a "@bo+=1"
+::#BFILE: for /l %%k in (1,1,255) do (
+::#BFILE: set "@ch="
+::#BFILE: if defined @bs set "@ch=!@bs:~0,1!"
+::#BFILE: if defined @bs set "@bs=!@bs:~1!"
+::#BFILE: if %%k GTR !@bk! set "@ch="
+::#BFILE: set "@rd="
+::#BFILE: if "!@ch!"=="" set "@rd=0"
+::#BFILE: if "!@ch!"==" " set "@rd=32"
+::#BFILE: if "!@ch!"=="!@B!" set "@rd=33"
+::#BFILE: if "!@ch!"=="!@Q!" set "@rd=34"
+::#BFILE: if "!@ch!"==":" set "@rd=58"
+::#BFILE: if "!@ch!"==";" set "@rd=59"
+::#BFILE: if "!@ch!"=="=" set "@rd=61"
+::#BFILE: if "!@ch!"=="!@CA!" set "@rd=94"
+::#BFILE: if not defined @rd for /f "delims=" %%# in ("!@ch!") do set "@rd=!@O%%#!"
+::#BFILE: if not defined @rd set "@rd=63"
+::#BFILE: if !@rd! GEQ 65 if !@rd! LEQ 90 for %%# in (!@rd!) do if not "!@ch!"=="!@C%%#:~1!" set /a "@rd+=32"
+::#BFILE: set /a "%%f_!@bo!=@rd"
+::#BFILE: set /a "@bo+=1"
+::#BFILE: )
+::#BFILE: )
+::#BFILE: exit /b 0
+::#BFILE: )
+::#BFILE: :@brstr
+::#BFILE: (
+::#BFILE: set "@bs="
+::#BFILE: for %%f in (!@F!) do (
+::#BFILE: set /a "@bk=%%f_!@bo!"
+::#BFILE: set /a "@bo+=1"
+::#BFILE: for /l %%k in (1,1,255) do (
+::#BFILE: set /a "@bx=@bo+%%k-1"
+::#BFILE: if %%k LEQ !@bk! for %%c in (!@bx!) do for %%d in (!%%f_%%c!) do set "@bs=!@bs!!@C%%d:~1!"
+::#BFILE: )
+::#BFILE: set /a "@bo+=255"
+::#BFILE: )
+::#BFILE: exit /b 0
+::#BFILE: )
+::#BFILE: :@bwreal
+::#BFILE: (
+::#BFILE: for %%f in (!@F!) do for /l %%k in (1,1,16) do (
+::#BFILE: set "@ch="
+::#BFILE: if defined @bs set "@ch=!@bs:~0,1!"
+::#BFILE: if defined @bs set "@bs=!@bs:~1!"
+::#BFILE: set "@bv=0"
+::#BFILE: if "!@ch!"=="-" set "@bv=45"
+::#BFILE: if "!@ch!"==":" set "@bv=58"
+::#BFILE: if not "!@ch!"=="" if !@bv!==0 set /a "@bv=48+!@ch!"
+::#BFILE: set /a "%%f_!@bo!=@bv"
+::#BFILE: set /a "@bo+=1"
+::#BFILE: )
+::#BFILE: exit /b 0
+::#BFILE: )
+::#BFILE: :@brreal
+::#BFILE: (
+::#BFILE: set "@bs="
+::#BFILE: for %%f in (!@F!) do for /l %%k in (1,1,16) do (
+::#BFILE: for %%c in (!@bo!) do set "@bv=!%%f_%%c!"
+::#BFILE: if not "!@bv!"=="0" if defined @bv for %%c in (!@bv!) do set "@bs=!@bs!!@C%%c:~1!"
+::#BFILE: set /a "@bo+=1"
+::#BFILE: )
+::#BFILE: if not defined @bs set "@bs=0:0"
+::#BFILE: exit /b 0
+::#BFILE: )
 rem ---------------------------------------------------------------------------
 rem Powers of ten for the real-number runtime
 ::@T0:1
@@ -4491,3 +4880,259 @@ rem ---------------------------------------------------------------------------
 ::@O}:125
 ::@O~:126
 ::@O	:9
+::@H0:00
+::@H1:01
+::@H2:02
+::@H3:03
+::@H4:04
+::@H5:05
+::@H6:06
+::@H7:07
+::@H8:08
+::@H9:09
+::@H10:0a
+::@H11:0b
+::@H12:0c
+::@H13:0d
+::@H14:0e
+::@H15:0f
+::@H16:10
+::@H17:11
+::@H18:12
+::@H19:13
+::@H20:14
+::@H21:15
+::@H22:16
+::@H23:17
+::@H24:18
+::@H25:19
+::@H26:1a
+::@H27:1b
+::@H28:1c
+::@H29:1d
+::@H30:1e
+::@H31:1f
+::@H32:20
+::@H33:21
+::@H34:22
+::@H35:23
+::@H36:24
+::@H37:25
+::@H38:26
+::@H39:27
+::@H40:28
+::@H41:29
+::@H42:2a
+::@H43:2b
+::@H44:2c
+::@H45:2d
+::@H46:2e
+::@H47:2f
+::@H48:30
+::@H49:31
+::@H50:32
+::@H51:33
+::@H52:34
+::@H53:35
+::@H54:36
+::@H55:37
+::@H56:38
+::@H57:39
+::@H58:3a
+::@H59:3b
+::@H60:3c
+::@H61:3d
+::@H62:3e
+::@H63:3f
+::@H64:40
+::@H65:41
+::@H66:42
+::@H67:43
+::@H68:44
+::@H69:45
+::@H70:46
+::@H71:47
+::@H72:48
+::@H73:49
+::@H74:4a
+::@H75:4b
+::@H76:4c
+::@H77:4d
+::@H78:4e
+::@H79:4f
+::@H80:50
+::@H81:51
+::@H82:52
+::@H83:53
+::@H84:54
+::@H85:55
+::@H86:56
+::@H87:57
+::@H88:58
+::@H89:59
+::@H90:5a
+::@H91:5b
+::@H92:5c
+::@H93:5d
+::@H94:5e
+::@H95:5f
+::@H96:60
+::@H97:61
+::@H98:62
+::@H99:63
+::@H100:64
+::@H101:65
+::@H102:66
+::@H103:67
+::@H104:68
+::@H105:69
+::@H106:6a
+::@H107:6b
+::@H108:6c
+::@H109:6d
+::@H110:6e
+::@H111:6f
+::@H112:70
+::@H113:71
+::@H114:72
+::@H115:73
+::@H116:74
+::@H117:75
+::@H118:76
+::@H119:77
+::@H120:78
+::@H121:79
+::@H122:7a
+::@H123:7b
+::@H124:7c
+::@H125:7d
+::@H126:7e
+::@H127:7f
+::@H128:80
+::@H129:81
+::@H130:82
+::@H131:83
+::@H132:84
+::@H133:85
+::@H134:86
+::@H135:87
+::@H136:88
+::@H137:89
+::@H138:8a
+::@H139:8b
+::@H140:8c
+::@H141:8d
+::@H142:8e
+::@H143:8f
+::@H144:90
+::@H145:91
+::@H146:92
+::@H147:93
+::@H148:94
+::@H149:95
+::@H150:96
+::@H151:97
+::@H152:98
+::@H153:99
+::@H154:9a
+::@H155:9b
+::@H156:9c
+::@H157:9d
+::@H158:9e
+::@H159:9f
+::@H160:a0
+::@H161:a1
+::@H162:a2
+::@H163:a3
+::@H164:a4
+::@H165:a5
+::@H166:a6
+::@H167:a7
+::@H168:a8
+::@H169:a9
+::@H170:aa
+::@H171:ab
+::@H172:ac
+::@H173:ad
+::@H174:ae
+::@H175:af
+::@H176:b0
+::@H177:b1
+::@H178:b2
+::@H179:b3
+::@H180:b4
+::@H181:b5
+::@H182:b6
+::@H183:b7
+::@H184:b8
+::@H185:b9
+::@H186:ba
+::@H187:bb
+::@H188:bc
+::@H189:bd
+::@H190:be
+::@H191:bf
+::@H192:c0
+::@H193:c1
+::@H194:c2
+::@H195:c3
+::@H196:c4
+::@H197:c5
+::@H198:c6
+::@H199:c7
+::@H200:c8
+::@H201:c9
+::@H202:ca
+::@H203:cb
+::@H204:cc
+::@H205:cd
+::@H206:ce
+::@H207:cf
+::@H208:d0
+::@H209:d1
+::@H210:d2
+::@H211:d3
+::@H212:d4
+::@H213:d5
+::@H214:d6
+::@H215:d7
+::@H216:d8
+::@H217:d9
+::@H218:da
+::@H219:db
+::@H220:dc
+::@H221:dd
+::@H222:de
+::@H223:df
+::@H224:e0
+::@H225:e1
+::@H226:e2
+::@H227:e3
+::@H228:e4
+::@H229:e5
+::@H230:e6
+::@H231:e7
+::@H232:e8
+::@H233:e9
+::@H234:ea
+::@H235:eb
+::@H236:ec
+::@H237:ed
+::@H238:ee
+::@H239:ef
+::@H240:f0
+::@H241:f1
+::@H242:f2
+::@H243:f3
+::@H244:f4
+::@H245:f5
+::@H246:f6
+::@H247:f7
+::@H248:f8
+::@H249:f9
+::@H250:fa
+::@H251:fb
+::@H252:fc
+::@H253:fd
+::@H254:fe
+::@H255:ff
