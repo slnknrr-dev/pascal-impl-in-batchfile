@@ -1,0 +1,95 @@
+# pascal-impl-in-batchfile
+
+A Pascal compiler written in pure Windows batch. `pc.bat` translates a Pascal
+program (ISO 7185 with the usual Turbo Pascal 3 extensions) into a standalone
+`.bat` file that runs in a stock `cmd.exe`.
+
+No PowerShell, no .NET, no VBScript/JScript, no downloaded tools: the compiler
+and the generated programs use only `cmd.exe` and utilities that ship with
+Windows (`findstr`, `find`, `certutil` for binary files).
+
+```bat
+pc.bat hello.pas            &rem writes hello.bat next to the source
+pc.bat hello.pas out.bat    &rem explicit output name
+pc.bat -tokens hello.pas    &rem dump the token stream
+hello.bat
+```
+
+## What works
+
+- Declarations: `const` (including typed constants and array/record
+  initializers), `type`, `var`, nested `procedure`/`function`, `forward`,
+  `label`.
+- Types: `integer` (32-bit), `longint`, `byte`, `word`, `shortint`,
+  `smallint`, `boolean`, `char`, `string`, `string[n]`, `real`, enumerations,
+  subranges, multi-dimensional `array`, dynamic `array of T` with `setlength`,
+  open array parameters, `record` (with variant parts flattened), pointers
+  (`^T`, `new`, `dispose`, `nil`), `set of`, `text`, `file of T`.
+- Statements: assignment, `if`, `case` (lists, ranges, `else`/`otherwise`),
+  `while`, `repeat`, `for ... to/downto`, `with`, `break`, `continue`, `exit`,
+  `halt`, `goto` to labels of the outermost `begin ... end`.
+- Procedures and functions: value, `var` and `const` parameters, recursion
+  (including mutual recursion), nested routines with access to outer locals,
+  function results by name or `Result`.
+- Expressions: full Pascal precedence, `div`, `mod`, `and`, `or`, `xor`, `not`,
+  `shl`, `shr`, `in`, string concatenation and comparison, real arithmetic
+  mixed with integers.
+- I/O: `write`, `writeln` with `:width` and `:width:decimals`, `read`,
+  `readln`, `eof`, `eoln`; text files (`assign`, `reset`, `rewrite`, `append`,
+  `close`, `erase`); typed binary files (`read`, `write`, `seek`, `filesize`,
+  `filepos`) stored byte-exact through `certutil -encodehex/-decodehex`.
+- Built-ins: `abs`, `sqr`, `sqrt`, `sin`, `cos`, `arctan`, `exp`, `ln`,
+  `power`, `trunc`, `round`, `int`, `frac`, `pi`, `random`, `odd`, `ord`,
+  `chr`, `succ`, `pred`, `low`, `high`, `length`, `copy`, `pos`, `concat`,
+  `delete`, `insert`, `str`, `val`, `upcase`, `uppercase`, `lowercase`,
+  `trim`, `inttostr`, `strtoint`, `floattostr`, `min`, `max`, `inc`, `dec`,
+  `include`, `exclude`.
+
+## How it works
+
+Batch is a hostile target, and the design follows from measurements of
+`cmd.exe`:
+
+- `goto` and `call` re-read the batch file to find the label, so a jump costs
+  milliseconds. The generated code therefore has no jumps inside procedures:
+  every statement becomes structured code inside one parenthesized block,
+  which `cmd` parses once.
+- Loops are nested `for /l` loops guarded by a flag. A `for /l` body is copied
+  on every iteration, so each Pascal loop gets its own small body.
+- Procedures are `call :P<n>` labels. Locals live in frames named
+  `F<frame>_<name>`, where the frame number is baked into the block when it is
+  parsed. This gives real recursion and access to outer levels through a
+  display.
+- `var` parameters pass the name of the variable; arrays and records are
+  families of variables (`G_a_3`, `G_rec_field`).
+- Strings are plain environment variables read with delayed expansion, so any
+  character works. String literals live in data lines at the end of the
+  generated file and are loaded with `findstr` at start-up, which avoids every
+  escaping problem.
+- `real` values are decimal floating point (`mantissa:exponent`, 8 significant
+  digits) computed with 32-bit `set /a` arithmetic.
+- Characters are stored as their codes; `ord` of a character taken from a
+  string uses lookup tables.
+
+## Limits
+
+- `integer` is 32-bit; 64-bit integers are not supported.
+- `real` has 8 significant digits. The default `writeln(x)` format follows
+  Turbo Pascal (` 1.2345678000E+00`).
+- `goto` works only for labels on statements of the outermost `begin ... end`
+  of a routine.
+- On the console, an empty input line counts as end of input for `eof`.
+- Objects, classes, units and procedural types are not supported.
+- Batch is slow: compiling a 40-line program takes several seconds, and each
+  procedure call costs a few milliseconds at run time.
+
+## Tests
+
+```bat
+tests\run.bat          &rem all tests
+tests\run.bat procs    &rem one test
+tests\runc.bat         &rem only the snippet corpus (tests\c_*.pas)
+```
+
+Each `tests\<name>.pas` has an expected output `<name>.out` (and optional
+standard input `<name>.in`); `<name>.tok` files check the lexer.
