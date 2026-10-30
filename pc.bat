@@ -120,6 +120,7 @@ set "POP=for %%# in (!xsp!) do (set xt=!XT%%#!&set xv=!XV%%#!&set xq=!XQ%%#!&set
 set "PUSH=set /a xsp+=1&for %%# in (!xsp!) do (set XT%%#=!xt!&set XV%%#=!xv!&set XQ%%#=!xq!&set XN%%#=!xn!)"
 set "LOOKUP=set fs=&set ls=!sc!&for /l %%# in (1,1,32) do if not defined fs if not !ls!==0 (if defined Y!ls!_!lkn! (for %%$ in (!ls!_!lkn!) do set fs=!Y%%$!) else for %%$ in (!ls!) do set ls=!SCP%%$!)"
 set "PFX=if !pl!==0 (set px=G_) else if !pl!==!lev! (set px=F!@P!SP!@P!_) else set px=F!@P!D!pl!!@P!_"
+set "IFOP=set io=&(for %%# in (!xt!) do if !TC%%#!==O (if !xq!==c (set io=!xv!) else if !xq!==s set io=!@B!!xn!!@B!))&if not defined io call :ifop"
 set "WITHF=set wf=&if !nws! GTR 0 for /l %%# in (!nws!,-1,1) do if not defined wf for %%$ in (!WST%%#!) do if defined TF%%$_!wfn! set wf=%%#"
 for /f "tokens=1* delims=:" %%A in ('%PC_FS% /b /c:"::@" "%PC_SELF%"') do set "%%A=%%B"
 exit /b 0
@@ -1074,7 +1075,7 @@ rem cond: parse a boolean expression -> ct (text usable as an if operand)
 (
   call :expr
   %POP%
-  call :ifop
+  %IFOP%
   set "ct=!io!"
   exit /b 0
 )
@@ -1142,7 +1143,8 @@ set /a dp+=1
   echo(if !ct!==0 (set "!ww%dp%!=0"!@R! else (
   echo(set "!ww%dp%!=1"
   set "LW=!ww%dp%!"
-  call :expectdo
+  if not "!tk!!tv!"=="Kdo" call :err "'do' expected"
+  %ADV%
   call :stmt
   echo(!@R!
   echo(!@R!
@@ -1196,16 +1198,17 @@ set /a dp+=1
   %ADV%
   call :expr
   %POP%
-  call :ifop
+  %IFOP%
   set "fa%dp%=!io!"
   set "fs%dp%=1"
   if "!tk!!tv!"=="Kdownto" (set "fs%dp%=-1") else if not "!tk!!tv!"=="Kto" call :err "'to' expected"
   %ADV%
   call :expr
   %POP%
-  call :ifop
+  %IFOP%
   set "fb%dp%=!io!"
-  call :expectdo
+  if not "!tk!!tv!"=="Kdo" call :err "'do' expected"
+  %ADV%
   call :hasjump
   set "wl%dp%=!LW!"
   if "!hj!"=="1" (
@@ -1247,13 +1250,13 @@ set /a dp+=1
     for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O:" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O:" (
       call :expr
       %POP%
-      call :ifop
+      %IFOP%
       set "cl%dp%=!io!"
       if "!tk!!tv!"=="O.." (
         %ADV%
         call :expr
         %POP%
-        call :ifop
+        %IFOP%
         echo(if !@B!!cs%dp%!!@B! GEQ !cl%dp%! if !@B!!cs%dp%!!@B! LEQ !io! set "!cm%dp%!=1"
       ) else echo(if !@B!!cs%dp%!!@B! EQU !cl%dp%! set "!cm%dp%!=1"
       if "!tk!!tv!"=="O," %ADV%
@@ -1416,7 +1419,7 @@ rem ifop: the popped operand as an operand of if -> io
 (
   for %%C in (!xt!) do set "xc=!TC%%C!"
   if "!xc!"=="S" (set "io=!xv!") else (
-    call :mat
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
     if "!xq!"=="c" (set "io=!xv!") else set "io=!@B!!xn!!@B!"
   )
   exit /b 0
@@ -1426,7 +1429,7 @@ rem chtext: popped char operand -> xv as string text, xt=4
 :chtext
 (
   if "!xq!"=="c" (set "xv=!@B!@C!xv!:~1!@B!") else (
-    call :mat
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
     %TMP%
     echo(for !@P!!@P!# in (!@B!!xn!!@B!^) do set "!tn!=!@B!@C!@P!!@P!#:~1!@B!"
     set "xv=!@B!!tn!!@B!"
@@ -1925,13 +1928,13 @@ rem compare: relational operators -> boolean temporary
     set "xv=!bv!"
     set "xq=!bq!"
     set "xn=!bn!"
-    call :ifop
+    %IFOP%
     set "ib=!io!"
     set "xt=!at!"
     set "xv=!av!"
     set "xq=!aq!"
     set "xn=!an!"
-    call :ifop
+    %IFOP%
     %TMP%
     echo(set "!tn!=0"
     if "!op!"=="eq" echo(if !io! EQU !ib! set "!tn!=1"
@@ -1958,7 +1961,7 @@ rem cindex: index a string constant (popped) with [expr] -> char operand
   %ADV%
   call :expr
   %POP%
-  call :ifop
+  %IFOP%
   %ADV%
   %TMP%
   set "ri=!tn!"
@@ -2043,7 +2046,7 @@ rem inset: a in [set constructor] -> boolean temporary
   set "xv=!av!"
   set "xq=!aq!"
   set "xn=!an!"
-  call :ifop
+  %IFOP%
   %TMP%
   echo(set "!tn!=0"
   if "!bt!"=="99" (
@@ -2184,7 +2187,7 @@ set /a dp+=1
   for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O]" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O]" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O]" (
     call :expr
     %POP%
-    call :ifop
+    %IFOP%
     for %%S in (!sid%dp%!) do (
       set /a SLN%%S+=1
       set /a "sli%dp%=SLN%%S"
@@ -2195,7 +2198,7 @@ set /a dp+=1
       %ADV%
       call :expr
       %POP%
-      call :ifop
+      %IFOP%
       for %%S in (!sid%dp%!) do set "SLB%%S_!sli%dp%!=!io!"
     )
     if "!tk!!tv!"=="O," %ADV%
@@ -2320,7 +2323,7 @@ set /a dp+=1
         %ADV%
         call :expr
         %POP%
-        call :ifop
+        %IFOP%
         set "si%dp%=!io!"
         set "dk%dp%=c"
         %ADV%
@@ -2337,7 +2340,7 @@ set /a dp+=1
             set "xq=e"
           )
           if "!dd%dp%!!xq!"=="0c" (set "dn%dp%=!dn%dp%!_!xv!") else (
-            call :mat
+            if not "!xq!"=="c" if not "!xq!"=="s" call :mat
             %TMP%
             if "!dd%dp%!"=="0" (echo(set "!tn!=!dn%dp%!_!@B!!xn!!@B!") else echo(set "!tn!=!@B!!dn%dp%!!@B!_!@B!!xn!!@B!"
             set "dn%dp%=!tn!"
@@ -2585,7 +2588,7 @@ set /a dp+=1
         ) else if "!cc%dp%!"=="C" (
           if "!xq!"=="d" (set "ca%dp%=!@B!!xv!!@B!") else set "ca%dp%=!xv!"
         ) else (
-          call :mat
+          if not "!xq!"=="c" if not "!xq!"=="s" call :mat
           if "!xq!"=="c" (set "ca%dp%=!xv!") else set "ca%dp%=!@B!!xn!!@B!"
         )
       )
@@ -2741,7 +2744,7 @@ set /a dp+=1
         if "!xq!"=="c" (
           if "!xv!"=="0" (set "wx%dp%=FALSE") else set "wx%dp%=TRUE"
         ) else (
-          call :ifop
+          %IFOP%
           echo(if !io!==0 (set "@w=FALSE"!@R! else set "@w=TRUE"
           set "wx%dp%=!@B!@w!@B!"
         )
@@ -2750,13 +2753,13 @@ set /a dp+=1
         set "wx%dp%=!xv!"
       ) else if "!wo%dp%!"=="E" (
         for %%C in (!xt!) do set "we%dp%=!TEN%%C!"
-        call :mat
+        if not "!xq!"=="c" if not "!xq!"=="s" call :mat
         if "!xq!"=="c" (set "wx%dp%=!@B!@E!we%dp%!_!xv!:~1!@B!") else (
           echo(for !@P!!@P!# in (!@B!!xn!!@B!^) do set "@w=!@B!@E!we%dp%!_!@P!!@P!#:~1!@B!"
           set "wx%dp%=!@B!@w!@B!"
         )
       ) else (
-        call :mat
+        if not "!xq!"=="c" if not "!xq!"=="s" call :mat
         if "!xq!"=="c" (set "wx%dp%=!xv!") else set "wx%dp%=!@B!!xn!!@B!"
       )
       if not "!wc%dp%!"=="R" if "!tk!!tv!"=="O:" (
@@ -2781,7 +2784,7 @@ set /a dp+=1
         ) else (
           set "xv=!ww%dp%!"
           set "xq=!wq%dp%!"
-          call :mat
+          if not "!xq!"=="c" if not "!xq!"=="s" call :mat
           set "USE_PAD=1"
           echo(set /a "@wn=!xv!"
           echo(call :@pad
@@ -2817,13 +2820,13 @@ set /a dp+=1
     %ADV%
     call :expr
     %POP%
-    call :mat
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
     set "wn%dp%=!xv!"
     if "!tk!!tv!"=="O:" (
       %ADV%
       call :expr
       %POP%
-      call :mat
+      if not "!xq!"=="c" if not "!xq!"=="s" call :mat
       set "wd%dp%=!xv!"
     )
   )
@@ -2978,7 +2981,7 @@ set /a dp+=1
   %ADV%
   call :expr
   %POP%
-  call :ifop
+  %IFOP%
   %ADV%
   if "!id%dp%!"=="0" (
     if "!ie%dp%!"=="0" (
@@ -3291,14 +3294,14 @@ set /a dp+=1
   %ADV%
   call :expr
   %POP%
-  call :mat
+  if not "!xq!"=="c" if not "!xq!"=="s" call :mat
   if "!xq!"=="c" (set "sv%dp%=!xv!") else set "sv%dp%=!@B!!xn!!@B!"
   echo(set "@w=!sv%dp%!"
   if "!tk!!tv!"=="O:" (
     %ADV%
     call :expr
     %POP%
-    call :mat
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
     set "USE_PAD=1"
     echo(set /a "@wn=!xv!"
     echo(call :@pad
@@ -3437,7 +3440,7 @@ set /a dp+=1
   %POP%
   for %%C in (!xt!) do set "pc%dp%=!TC%%C!"
   if "!pc%dp%!"=="O" (
-    call :mat
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
     if "!xq!"=="c" (set "pe%dp%=!xv!") else set "pe%dp%=!@B!!xn!!@B!"
     %TMP%
     set "pr%dp%=!tn!"
@@ -3493,10 +3496,10 @@ set /a dp+=1
     if "!mo%dp%!"=="GTR" (echo(if !@B!@sc!@B! LSS 0 set "!tn!=!mb%dp%!") else echo(if !@B!@sc!@B! GTR 0 set "!tn!=!mb%dp%!"
     set "xv=!@B!!tn!!@B!" & set "xt=5" & set "xq=s" & set "xn=!tn!"
   ) else (
-    call :ifop
+    %IFOP%
     set "mb%dp%=!io!"
     set "xv=!ma%dp%!" & set "xq=!mq%dp%!" & set "xt=!mt%dp%!" & set "xn=!mn%dp%!"
-    call :ifop
+    %IFOP%
     %TMP%
     echo(set "!tn!=!io!"
     echo(if !mb%dp%! !mo%dp%! !io! set "!tn!=!mb%dp%!"
@@ -3513,7 +3516,7 @@ rem b_case 0|1: uppercase/lowercase of a string or a char
   %POP%
   for %%C in (!xt!) do set "bc_=!TC%%C!"
   if "!bc_!"=="O" (
-    call :mat
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
     %TMP%
     echo(set /a "!tn!=!xv!"
     if "%1"=="0" (echo(if !@B!!tn!!@B! GEQ 97 if !@B!!tn!!@B! LEQ 122 set /a "!tn!-=32") else echo(if !@B!!tn!!@B! GEQ 65 if !@B!!tn!!@B! LEQ 90 set /a "!tn!+=32"
@@ -3858,7 +3861,7 @@ set /a dp+=1
         %PUSH%
       ) else if /i "!fn%dp%!"=="upcase" (
         %POP%
-        call :mat
+        if not "!xq!"=="c" if not "!xq!"=="s" call :mat
         %TMP%
         echo(set /a "!tn!=!xv!"
         echo(if !@B!!tn!!@B! GEQ 97 if !@B!!tn!!@B! LEQ 122 set /a "!tn!-=32"
@@ -3866,7 +3869,7 @@ set /a dp+=1
         %PUSH%
       ) else if /i "!fn%dp%!"=="lowercase" (
         %POP%
-        call :mat
+        if not "!xq!"=="c" if not "!xq!"=="s" call :mat
         %TMP%
         echo(set /a "!tn!=!xv!"
         echo(if !@B!!tn!!@B! GEQ 65 if !@B!!tn!!@B! LEQ 90 set /a "!tn!+=32"
@@ -3925,7 +3928,7 @@ set /a dp+=1
         %PUSH%
       ) else if /i "!fn%dp%!"=="inttostr" (
         %POP%
-        call :mat
+        if not "!xq!"=="c" if not "!xq!"=="s" call :mat
         if "!xq!"=="c" (set "xv=!xv!") else set "xv=!@B!!xn!!@B!"
         set "xt=4" & set "xq=e" & set "xn="
         %PUSH%
