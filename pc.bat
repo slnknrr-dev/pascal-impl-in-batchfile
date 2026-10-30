@@ -104,6 +104,8 @@ set "OPC_.=1"
 set "OPC_^=1"
 set "OPC_@=1"
 for %%W in (const type var procedure function label) do set "DECL_%%W=1"
+set "SLK_S=1"
+set "SLK_C=1"
 set "BO_*=mul"
 set "BO_/=rdiv"
 for %%P in ("+=add" "-=sub" "<>=ne" "and=and" "or=or" "xor=xor" "div=div" "mod=mod" "shl=shl" "shr=shr" "in=in") do for /f "tokens=1,2 delims==" %%A in (%%P) do set "BO_%%A=%%B"
@@ -2100,7 +2102,7 @@ rem strlit: a run of 'string' and #code tokens
   set "sn=0"
   set "slf=0"
   set "sone="
-  for /l %%_ in (1,1,8) do if "!tk!"=="S" for /l %%_ in (1,1,8) do if "!tk!"=="S" (
+  for /l %%_ in (1,1,8) do if defined SLK_!tk! for /l %%_ in (1,1,8) do if defined SLK_!tk! if "!tk!"=="S" (
     set "sl=!sl!!tv!"
     set /a sn+=1
     set "sone=S"
