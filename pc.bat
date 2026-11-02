@@ -2341,8 +2341,10 @@ set /a dp+=1
           )
           if "!dd%dp%!!xq!"=="0c" (set "dn%dp%=!dn%dp%!_!xv!") else (
             if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+            set "dix=!@B!!xn!!@B!"
+            if "!xq!"=="c" set "dix=!xv!"
             %TMP%
-            if "!dd%dp%!"=="0" (echo(set "!tn!=!dn%dp%!_!@B!!xn!!@B!") else echo(set "!tn!=!@B!!dn%dp%!!@B!_!@B!!xn!!@B!"
+            if "!dd%dp%!"=="0" (echo(set "!tn!=!dn%dp%!_!dix!") else echo(set "!tn!=!@B!!dn%dp%!!@B!_!dix!"
             set "dn%dp%=!tn!"
             set "dd%dp%=1"
           )
@@ -2609,7 +2611,7 @@ set /a dp+=1
     echo(set "!tn!=!@B!RV!@B!"
     set "xt=!YR%%F!"
     for %%C in (!xt!) do set "cc%dp%=!TC%%C!"
-    if "!cc%dp%!"=="S" (set "xv=!@B!!tn!!@B!") else set "xv=!tn!"
+    if "!cc%dp%!"=="O" (set "xv=!tn!") else set "xv=!@B!!tn!!@B!"
     set "xq=s"
     set "xn=!tn!"
     %PUSH%

@@ -1,0 +1,17 @@
+No  Name        M1  M2  M3    Avg  G
+ 1  Alice        95  88  92  91.67  A
+ 2  Bob          72  65  80  72.33  C
+ 3  Charlie      55  61  48  54.67  F
+ 4  Diana        85  91  78  84.67  B
+Sorted.
+No  Name        M1  M2  M3    Avg  G
+ 1  Alice        95  88  92  91.67  A
+ 2  Diana        85  91  78  84.67  B
+ 3  Bob          72  65  80  72.33  C
+ 4  Charlie      55  61  48  54.67  F
+diana is #2 with 84.7
+Eve not found
+Class average: 75.83
+Best: 91.67  Worst: 54.67
+Unknown choice 7
+Bye
