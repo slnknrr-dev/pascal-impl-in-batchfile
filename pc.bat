@@ -54,6 +54,7 @@ if defined USE_BFILE (
   set "USE_HALT=1"
 ) >> "!PC_OUT!"
 if defined USE_SEOF call :copylib SEOF >> "!PC_OUT!"
+if defined USE_CRT call :copylib CRT >> "!PC_OUT!"
 if defined USE_HALT call :copylib HALT >> "!PC_OUT!"
 type "!KF!" >> "!PC_OUT!"
 del "!KF!" 2>nul
@@ -105,6 +106,7 @@ set "OPC_^=1"
 set "OPC_@=1"
 for %%W in (const type var procedure function label) do set "DECL_%%W=1"
 set "SLK_S=1"
+for %%P in ("black=0" "blue=1" "green=2" "cyan=3" "red=4" "magenta=5" "brown=6" "lightgray=7" "darkgray=8" "lightblue=9" "lightgreen=10" "lightcyan=11" "lightred=12" "lightmagenta=13" "yellow=14" "white=15" "blink=128") do for /f "tokens=1,2 delims==" %%A in (%%P) do set "CRTC_%%A=%%B"
 set "SLK_C=1"
 set "BO_*=mul"
 set "BO_/=rdiv"
@@ -2671,7 +2673,51 @@ rem ===========================================================================
   ) else if /i "!bn!"=="randomize" (
     %ADV%
   ) else if /i "!bn!"=="clrscr" (
-    echo(cls
+    set "USE_CRT=1"
+    echo(if not defined @ESC call :@crtinit
+    echo(set "OUT=!@B!OUT!@B!!@B!@ESC!@B![2J!@B!@ESC!@B![H"
+    %ADV%
+  ) else if /i "!bn!"=="gotoxy" (
+    set "USE_CRT=1"
+    %ADV%
+    %ADV%
+    call :expr
+    %POP%
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+    if "!xq!"=="c" (set "gx_=!xv!") else set "gx_=!@B!!xn!!@B!"
+    %ADV%
+    call :expr
+    %POP%
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+    if "!xq!"=="c" (set "gy_=!xv!") else set "gy_=!@B!!xn!!@B!"
+    %ADV%
+    echo(if not defined @ESC call :@crtinit
+    echo(set "OUT=!@B!OUT!@B!!@B!@ESC!@B![!gy_!;!gx_!H"
+  ) else if /i "!bn!"=="textcolor" (call :b_color 0) else if /i "!bn!"=="textbackground" (call :b_color 1) else if /i "!bn!"=="delay" (
+    %ADV%
+    %ADV%
+    call :expr
+    %POP%
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+    if "!xq!"=="c" (set "gx_=!xv!") else set "gx_=!@B!!xn!!@B!"
+    %ADV%
+    echo(if defined OUT (^<nul set /p "=!@B!OUT!@B!" !@A! set "OUT="!@R!
+    echo(if !gx_! GTR 0 !@P!SystemRoot!@P!\System32\ping.exe -n 1 -w !gx_! 192.0.2.1 ^>nul
+  ) else if /i "!bn!"=="window" (
+    for /l %%_ in (1,1,32) do if not "!tk!!tv!"=="O)" %ADV%
+    %ADV%
+  ) else if /i "!bn!"=="clreol" (
+    %ADV%
+  ) else if /i "!bn!"=="nosound" (
+    %ADV%
+  ) else if /i "!bn!"=="sound" (
+    for /l %%_ in (1,1,32) do if not "!tk!!tv!"=="O)" %ADV%
+    %ADV%
+  ) else if /i "!bn!"=="normvideo" (
+    %ADV%
+  ) else if /i "!bn!"=="highvideo" (
+    %ADV%
+  ) else if /i "!bn!"=="lowvideo" (
     %ADV%
   ) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
     %ADV%
@@ -3288,6 +3334,25 @@ set /a dp+=1
   exit /b 0
 )
 
+rem b_color 0|1: textcolor / textbackground through ANSI escape sequences
+:b_color
+(
+  set "USE_CRT=1"
+  %ADV%
+  %ADV%
+  call :expr
+  %POP%
+  if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+  if "!xq!"=="c" (set "cv_=!xv!") else set "cv_=!@B!!xn!!@B!"
+  %ADV%
+  echo(if not defined @ESC call :@crtinit
+  if "%1"=="0" (
+    echo(for /f !@P!!@P!# in ('set /a "!cv_!&15"'^) do set /a "@cc=@CM!@P!!@P!#"
+  ) else echo(for /f !@P!!@P!# in ('set /a "!cv_!&7"'^) do set /a "@cc=@CM!@P!!@P!#+10"
+  echo(set "OUT=!@B!OUT!@B!!@B!@ESC!@B![!@B!@cc!@B!m"
+  exit /b 0
+)
+
 rem str(x[:w], s)
 :b_str
 set /a dp+=1
@@ -3660,9 +3725,24 @@ set /a dp+=1
         echo(set "!tn!=!@B!@rr!@B!"
         set "xv=!@B!!tn!!@B!" & set "xt=5" & set "xq=s" & set "xn=!tn!"
         %PUSH%
+      ) else if defined CRTC_!fn%dp%! (
+        for %%W in (!fn%dp%!) do set "xv=!CRTC_%%W!"
+        set "xt=1" & set "xq=c" & set "xn="
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="keypressed" (
+        set "xv=0" & set "xt=2" & set "xq=c" & set "xn="
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="wherex" (
+        set "xv=1" & set "xt=1" & set "xq=c" & set "xn="
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="wherey" (
+        set "xv=1" & set "xt=1" & set "xq=c" & set "xn="
+        %PUSH%
       ) else if /i "!fn%dp%!"=="readkey" (
+        set "USE_CRT=1"
         %TMP%
-        echo(set "!tn!=0"
+        echo(call :@readkey
+        echo(set "!tn!=!@B!@rd!@B!"
         set "xv=!tn!" & set "xt=3" & set "xq=s" & set "xn=!tn!"
         %PUSH%
       ) else if /i "!fn%dp%!"=="eof" (
@@ -3982,6 +4062,7 @@ rem ===========================================================================
 ::#RDTOK: set "@IT="
 ::#RDTOK: for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$")
 ::#RDTOK: if not defined @IT (set "@IN=" & set /p "@IN=" & for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$"))
+::#RDTOK: if defined @IT if "!@IT:~0,1!"=="0" for /f "tokens=* delims=0" %%# in ("!@IT!0") do (set "@IT=%%#" & set "@IT=!@IT:~0,-1!")
 ::#STRLEN: set "@t=#!@s!"
 ::#STRLEN: set "@n=0"
 ::#STRLEN: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@t:~%%#,1!"=="" (set /a "@n+=%%#" & set "@t=!@t:~%%#!")
@@ -4712,6 +4793,51 @@ rem ===========================================================================
 ::#BFILE: if not defined @bs set "@bs=0:0"
 ::#BFILE: exit /b 0
 ::#BFILE: )
+::#CRT: :@crtinit
+::#CRT: (
+::#CRT: for /f %%a in ('echo prompt $E^| %SystemRoot%\System32\cmd.exe') do set "@ESC=%%a"
+::#CRT: set "@CM0=30"
+::#CRT: set "@CM1=34"
+::#CRT: set "@CM2=32"
+::#CRT: set "@CM3=36"
+::#CRT: set "@CM4=31"
+::#CRT: set "@CM5=35"
+::#CRT: set "@CM6=33"
+::#CRT: set "@CM7=37"
+::#CRT: set "@CM8=90"
+::#CRT: set "@CM9=94"
+::#CRT: set "@CM10=92"
+::#CRT: set "@CM11=96"
+::#CRT: set "@CM12=91"
+::#CRT: set "@CM13=95"
+::#CRT: set "@CM14=93"
+::#CRT: set "@CM15=97"
+::#CRT: exit /b 0
+::#CRT: )
+::#CRT: :@readkey
+::#CRT: (
+::#CRT: if defined OUT (
+::#CRT: <nul set /p "=!OUT!"
+::#CRT: set "OUT="
+::#CRT: )
+::#CRT: set "@ky="
+::#CRT: for /f "skip=1 delims=" %%k in ('%SystemRoot%\System32\xcopy.exe /w "%~f0" "%~f0" 2^>nul') do if not defined @ky set "@ky=%%k"
+::#CRT: set "@ch=!@ky:~-1!"
+::#CRT: if not defined @ky set "@ch= "
+::#CRT: set "@rd="
+::#CRT: if "!@ch!"=="" set "@rd=0"
+::#CRT: if "!@ch!"==" " set "@rd=32"
+::#CRT: if "!@ch!"=="!@B!" set "@rd=33"
+::#CRT: if "!@ch!"=="!@Q!" set "@rd=34"
+::#CRT: if "!@ch!"==":" set "@rd=58"
+::#CRT: if "!@ch!"==";" set "@rd=59"
+::#CRT: if "!@ch!"=="=" set "@rd=61"
+::#CRT: if "!@ch!"=="!@CA!" set "@rd=94"
+::#CRT: if not defined @rd for /f "delims=" %%# in ("!@ch!") do set "@rd=!@O%%#!"
+::#CRT: if not defined @rd set "@rd=63"
+::#CRT: if !@rd! GEQ 65 if !@rd! LEQ 90 for %%# in (!@rd!) do if not "!@ch!"=="!@C%%#:~1!" set /a "@rd+=32"
+::#CRT: exit /b 0
+::#CRT: )
 rem ---------------------------------------------------------------------------
 rem Powers of ten for the real-number runtime
 ::@T0:1
