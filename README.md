@@ -38,6 +38,8 @@ hello.bat
   `readln`, `eof`, `eoln`; text files (`assign`, `reset`, `rewrite`, `append`,
   `close`, `erase`); typed binary files (`read`, `write`, `seek`, `filesize`,
   `filepos`) stored byte-exact through `certutil -encodehex/-decodehex`.
+- CRT: `clrscr`, `gotoxy`, `textcolor`, `textbackground` (ANSI escape
+  sequences), `delay`, `readkey`, color constants.
 - Built-ins: `abs`, `sqr`, `sqrt`, `sin`, `cos`, `arctan`, `exp`, `ln`,
   `power`, `trunc`, `round`, `int`, `frac`, `pi`, `random`, `odd`, `ord`,
   `chr`, `succ`, `pred`, `low`, `high`, `length`, `copy`, `pos`, `concat`,
@@ -78,6 +80,7 @@ Batch is a hostile target, and the design follows from measurements of
   Turbo Pascal (` 1.2345678000E+00`).
 - `goto` works only for labels on statements of the outermost `begin ... end`
   of a routine.
+- Recursion depth is limited to about 200 levels by `cmd` itself.
 - On the console, an empty input line counts as end of input for `eof`.
 - Objects, classes, units and procedural types are not supported.
 - Batch is slow: compiling a 40-line program takes several seconds, and each
