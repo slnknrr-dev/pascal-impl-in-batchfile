@@ -96,3 +96,7 @@ tests\runc.bat         &rem only the snippet corpus (tests\c_*.pas)
 
 Each `tests\<name>.pas` has an expected output `<name>.out` (and optional
 standard input `<name>.in`); `<name>.tok` files check the lexer.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
