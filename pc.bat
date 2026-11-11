@@ -353,6 +353,10 @@ set "TC7=T"
 set "TEL7=1"
 set "TC99=T"
 set "TT99=SETL"
+call :newsym input V 6
+set "YSTD!ns!=I"
+call :newsym output V 6
+set "YSTD!ns!=O"
 %ADV%
 call :copylib PRO
 call :program
@@ -3004,6 +3008,7 @@ rem ===========================================================================
 set /a dp+=1
 (
   set "dk%dp%=v"
+  set "ds%dp%="
   set "dg%dp%=!tv!"
   set "wfn=!tv!" & %WITHF%
   if defined wf (
@@ -3026,6 +3031,7 @@ set /a dp+=1
       set "dt%dp%=!YT%%S!"
       set "dl%dp%=!YL%%S!"
     )
+    for %%S in (!fs!) do set "ds%dp%=!YSTD%%S!"
     if "!dy%dp%!"=="F" (
       for %%S in (!fs!) do set /a "dl%dp%=YL%%S+1"
       set "pl=!dl%dp%!" & %PFX%
@@ -3089,6 +3095,9 @@ set /a dp+=1
         set "dn%dp%=!tn!"
       )
       %ADV%
+    ) else if "!tk!!tv!!dc%dp%!"=="O^F" (
+      %ADV%
+      set "dk%dp%=f"
     ) else if "!tk!!tv!"=="O^" (
       %ADV%
       for %%C in (!dt%dp%!) do set "dpn%dp%=!TPN%%C!"
@@ -3100,6 +3109,7 @@ set /a dp+=1
       set "dd%dp%=1"
     ) else set "dk%dp%=d"
   )
+  set "dstd=!ds%dp%!"
   set "dk=v"
   if "!dk%dp%!"=="c" (
     set "dk=c"
@@ -3108,6 +3118,12 @@ set /a dp+=1
     set "sbi=!si%dp%!"
     set "dt=3"
   ) else set "dt=!dt%dp%!"
+  if "!dk%dp%!"=="f" (
+    set "dk=f"
+    set "sbn=!dn%dp%!"
+    set "sbd=!dd%dp%!"
+    set "dt=3"
+  )
   set "dn=!dn%dp%!"
   set "dd=!dd%dp%!"
   set /a dp-=1
@@ -3118,6 +3134,18 @@ rem readdesig: push the value of the designator
 :readdesig
 (
   for %%C in (!dt!) do set "rc=!TC%%C!"
+  if "!dk!"=="f" (
+    set "fbn=!sbn!"
+    set "fbd=!sbd!"
+    set "fbs=!dstd!"
+    call :fbufop peek
+    call :copylib ORD
+    %TMP%
+    echo(set "!tn!=!@B!@rd!@B!"
+    set "xv=!tn!" & set "xt=3" & set "xq=s" & set "xn=!tn!"
+    %PUSH%
+    exit /b 0
+  )
   if "!rc!"=="R" set "rc=S"
   if "!rc!"=="T" set "rc=S"
   if "!dk!"=="c" (
@@ -3178,6 +3206,10 @@ rem assign: designator (d*) := value on the operand stack
 :assign
 (
   %POP%
+  if "!dk!"=="f" (
+    echo(set /a "@PB=!xv!"
+    exit /b 0
+  )
   for %%C in (!dt!) do set "ac=!TC%%C!"
   if "!ac!"=="A" for %%C in (!xt!) do if not "!TC%%C!"=="A" (
     call :isca !dt!
@@ -3463,7 +3495,7 @@ rem ===========================================================================
     %ADV%
   ) else if /i "!bn!"=="lowvideo" (
     %ADV%
-  ) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
+  ) else if /i "!bn!"=="get" (call :b_getput get) else if /i "!bn!"=="put" (call :b_getput put) else if /i "!bn!"=="page" (call :b_getput page) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
     %ADV%
     %ADV%
     call :desig
@@ -3704,8 +3736,7 @@ set /a dp+=1
         %PUSH%
         call :assign
       ) else if "!ro%dp%!"=="C" (
-        echo(set "@ch=!@B!@IN:~0,1!@B!"
-        echo(set "@IN=!@B!@IN:~1!@B!"
+        echo(if defined @IN (set "@ch=!@B!@IN:~0,1!@B!" !@A! set "@IN=!@B!@IN:~1!@B!"!@R! else (set "@ch= " !@A! set "@INL="!@R!
         call :copylib ORD
         set "xv=@rd"
         set "xt=3"
@@ -3814,6 +3845,62 @@ rem isfile: is the current token a file variable followed by ',' or ')'? -> isf=
   if "!tk!"=="I" (
     set "lkn=!tv!" & %LOOKUP%
     if defined fs for %%S in (!fs!) do for %%C in (!YT%%S!) do if "!TC%%C!"=="F" set "isf=1"
+    set /a tq=tp+1
+    for %%Q in (!tq!) do set "nx=!TK%%Q!!TV%%Q!"
+    if not "!nx!"=="O," if not "!nx!"=="O)" set "isf=0"
+  )
+  exit /b 0
+)
+
+rem fbufop peek|get: the buffer variable of a text file (ISO f^ / get).
+rem The file: fbn (name), fbd (dynamic), fbs (I = standard input).
+:fbufop
+(
+  if "!fbs!"=="I" (
+    set "USE_SEOF=1"
+    echo(call :@seof
+  ) else (
+    set "USE_FILE=1"
+    echo(set "@CI=!@B!@IN!@B!"
+    echo(set "@CL=!@B!@INL!@B!"
+    if "!fbd!"=="0" (echo(set "@F=!fbn!") else echo(set "@F=!@B!!fbn!!@B!"
+    echo(call :@fload
+    echo(if not defined @INL call :@fnext
+  )
+  if "%1"=="peek" (echo(if defined @IN (set "@ch=!@B!@IN:~0,1!@B!"!@R! else set "@ch= ") else echo(if defined @IN (set "@IN=!@B!@IN:~1!@B!"!@R! else set "@INL="
+  if not "!fbs!"=="I" (
+    if "!fbd!"=="0" (echo(set "@F=!fbn!") else echo(set "@F=!@B!!fbn!!@B!"
+    echo(call :@fsave
+    echo(set "@IN=!@B!@CI!@B!"
+    echo(set "@INL=!@B!@CL!@B!"
+  )
+  exit /b 0
+)
+
+rem b_getput get|put|page
+:b_getput
+(
+  %ADV%
+  set "fbs=O"
+  set "fbn="
+  if "!tk!!tv!"=="O(" (
+    %ADV%
+    call :desig
+    set "fbn=!dn!"
+    set "fbd=!dd!"
+    set "fbs=!dstd!"
+    %ADV%
+  )
+  if "%1"=="get" call :fbufop get
+  if "%1"=="put" (
+    if "!fbs!"=="O" (
+      echo(for !@P!!@P!# in (!@B!@PB!@B!^) do set "OUT=!@B!OUT!@B!!@B!@C!@P!!@P!#:~1!@B!"
+    ) else (
+      set "USE_FILE=1"
+      if "!fbd!"=="0" (echo(set "@F=!fbn!") else echo(set "@F=!@B!!fbn!!@B!"
+      echo(for !@P!!@P!# in (!@B!@PB!@B!^) do set "@FB=!@B!@C!@P!!@P!#:~1!@B!"
+      echo(call :@fwrite
+    )
   )
   exit /b 0
 )
@@ -3881,6 +3968,7 @@ set /a dp+=1
       call :desig
       call :fsel
       set "bx%dp%=!fsx!"
+      if "!dstd!"=="I" set "bx%dp%="
       set "by%dp%="
       for %%C in (!dt!) do if "!TFB%%C!"=="1" (
         call :tsize !TEL%%C!
@@ -3904,9 +3992,17 @@ set /a dp+=1
       echo(call :@feof
       echo(set "!tn!=!@B!@fe!@B!"
     ) else (
+      echo(set "@CI=!@B!@IN!@B!"
+      echo(set "@CL=!@B!@INL!@B!"
+      echo(!bx%dp%!
       echo(call :@fload
+      echo(if not defined @INL call :@fnext
       echo(set "!tn!=0"
       echo(if "!@B!@IN!@B!"=="" set "!tn!=1"
+      echo(!bx%dp%!
+      echo(call :@fsave
+      echo(set "@IN=!@B!@CI!@B!"
+      echo(set "@INL=!@B!@CL!@B!"
     )
   ) else (
     if /i "!be%dp%!"=="eof" (
@@ -3914,6 +4010,8 @@ set /a dp+=1
       echo(call :@seof
       echo(set "!tn!=!@B!@fe!@B!"
     ) else (
+      set "USE_SEOF=1"
+      echo(call :@seof
       echo(set "!tn!=0"
       echo(if "!@B!@IN!@B!"=="" set "!tn!=1"
     )
