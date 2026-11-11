@@ -62,6 +62,11 @@ Batch is a hostile target, and the design follows from measurements of
   `F<frame>_<name>`, where the frame number is baked into the block when it is
   parsed. This gives real recursion and access to outer levels through a
   display.
+- A routine that calls itself is compiled in VM mode: its body becomes a
+  dispatch loop of segments inside one block, and a recursive call pushes a
+  frame and jumps to the first segment instead of using `call`. Only the
+  statements that contain the recursive call, `exit`, or a jump out of a split
+  loop are split; everything else stays structured.
 - `var` parameters pass the name of the variable; arrays and records are
   families of variables (`G_a_3`, `G_rec_field`).
 - Strings are plain environment variables read with delayed expansion, so any
@@ -80,7 +85,9 @@ Batch is a hostile target, and the design follows from measurements of
   Turbo Pascal (` 1.2345678000E+00`).
 - `goto` works only for labels on statements of the outermost `begin ... end`
   of a routine.
-- Recursion depth is limited to about 200 levels by `cmd` itself.
+- Self-recursive routines run in VM mode and have no depth limit; indirect
+  (mutual) recursion still uses `call` and is limited to about 200 levels by
+  `cmd`.
 - On the console, an empty input line counts as end of input for `eof`.
 - Objects, classes, units and procedural types are not supported.
 - Batch is slow: compiling a 40-line program takes several seconds, and each

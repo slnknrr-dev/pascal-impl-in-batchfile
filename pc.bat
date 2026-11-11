@@ -121,7 +121,7 @@ set "TMP=set /a tmpn+=1&set tn=!CP!#!tmpn!"
 set "POP=for %%# in (!xsp!) do (set xt=!XT%%#!&set xv=!XV%%#!&set xq=!XQ%%#!&set xn=!XN%%#!)&set /a xsp-=1"
 set "PUSH=set /a xsp+=1&for %%# in (!xsp!) do (set XT%%#=!xt!&set XV%%#=!xv!&set XQ%%#=!xq!&set XN%%#=!xn!)"
 set "LOOKUP=set fs=&set ls=!sc!&for /l %%# in (1,1,32) do if not defined fs if not !ls!==0 (if defined Y!ls!_!lkn! (for %%$ in (!ls!_!lkn!) do set fs=!Y%%$!) else for %%$ in (!ls!) do set ls=!SCP%%$!)"
-set "PFX=if !pl!==0 (set px=G_) else if !pl!==!lev! (set px=F!@P!SP!@P!_) else set px=F!@P!D!pl!!@P!_"
+set "PFX=if !pl!==0 (set px=G_) else if !pl!==!lev! (set px=F!CFR!_) else set px=F!@P!D!pl!!@P!_"
 set "IFOP=set io=&(for %%# in (!xt!) do if !TC%%#!==O (if !xq!==c (set io=!xv!) else if !xq!==s set io=!@B!!xn!!@B!))&if not defined io call :ifop"
 set "WITHF=set wf=&if !nws! GTR 0 for /l %%# in (!nws!,-1,1) do if not defined wf for %%$ in (!WST%%#!) do if defined TF%%$_!wfn! set wf=%%#"
 for /f "tokens=1* delims=:" %%A in ('%PC_FS% /b /c:"::@" "%PC_SELF%"') do set "%%A=%%B"
@@ -313,6 +313,8 @@ rem ===========================================================================
 set /a tp=0, dp=0, xsp=0, osp=0, nk=0, nsym=0, nty=11, nsc=1, sc=1, lev=0, tmpn=0, nproc=0, nws=0, JF=0
 set "SCP1=0"
 set "CP=G_"
+set "CFR=!@P!SP!@P!"
+set "VMP="
 set "LW="
 set "LK="
 for %%T in ("1=INT=O=I" "2=BOOL=O=B" "3=CHAR=O=C" "4=STR=S=" "5=REAL=R=" "6=TEXT=F=") do for /f "tokens=1-4 delims==" %%a in (%%T) do (
@@ -399,12 +401,22 @@ set /a dp+=1
     )
   )
   if not "!tk!!tv!"=="Kbegin" call :err "'begin' expected"
+  set "vmq=0"
+  if not "!bs%dp%!"=="0" for %%S in (!bs%dp%!) do call :recscan !YN%%S!
+  if "!vmq!"=="1" (
+    echo(:!bl%dp%!
+    echo((
+    call :vmblock !bs%dp%!
+    echo(!@R!
+    set /a dp-=1
+    exit /b 0
+  )
   echo(:!bl%dp%!
   echo((
   if not "!bs%dp%!"=="0" call :procentry !bs%dp%!
   for %%V in (!VL%sc%!) do call :varinit %%V
   for /l %%I in (1,1,!nic!) do if "!ICS%%I!"=="!sc!" echo(!IC%%I!
-  if defined NEST!sc! echo(set "D!lev!=!@P!SP!@P!"
+  if defined NEST!sc! echo(set "D!lev!=!CFR!"
   set /a "TOPDP=%dp%+2"
   set "LBP=!bl%dp%!"
   call :compound
@@ -416,6 +428,414 @@ set /a dp+=1
     echo(exit /b 0
   )
   echo(!@R!
+  set /a dp-=1
+  exit /b 0
+)
+
+rem ===========================================================================
+rem VM mode for self-recursive routines. The body becomes a dispatch loop of
+rem segments "if !PC!==N for %%@ in (!SP!) do ( ... )" inside one block; a
+rem recursive call pushes a frame and jumps to segment 1 without "call", so the
+rem depth is not limited by cmd and a call costs one loop step.
+rem ===========================================================================
+
+rem recscan NAME: is NAME called inside the body that starts at the current
+rem token? -> vmq=1 (0 when the body uses goto/labels)
+:recscan
+(
+  set "vmq=0"
+  set "vgo=0"
+  set "gnd=0"
+  set "gnq=!tp!"
+  set "gnz=0"
+  for /l %%_ in (1,1,16) do if "!gnz!"=="0" for /l %%_ in (1,1,16) do if "!gnz!"=="0" for /l %%_ in (1,1,16) do if "!gnz!"=="0" (
+    for %%Q in (!gnq!) do (
+      set "gnk=!TK%%Q!"
+      set "gnv=!TV%%Q!"
+    )
+    set /a gnq1=gnq+1
+    for %%Q in (!gnq1!) do set "gnn=!TK%%Q!!TV%%Q!"
+    if "!gnk!"=="I" if /i "!gnv!"=="%~1" if not "!gnn!"=="O:=" set "vmq=1"
+    if "!gnk!!gnv!"=="Kgoto" set "vgo=1"
+    if "!gnk!"=="N" if "!gnn!"=="O:" set "vgo=1"
+    if "!gnk!!gnv!"=="Kbegin" set /a gnd+=1
+    if "!gnk!!gnv!"=="Kcase" set /a gnd+=1
+    if "!gnk!!gnv!"=="Krecord" set /a gnd+=1
+    if "!gnk!!gnv!"=="Kend" (
+      set /a gnd-=1
+      if !gnd! LEQ 0 set "gnz=1"
+    )
+    if "!gnk!"=="E" set "gnz=1"
+    set /a gnq+=1
+  )
+  if "!vgo!"=="1" set "vmq=0"
+  exit /b 0
+)
+
+rem needcfg: must the statement at the current token be split into segments?
+rem (it calls the routine itself, contains exit, or break/continue of a
+rem segmented loop) -> ncf=1
+:needcfg
+(
+  set "ncf=0"
+  set "gnd=0"
+  set "gnq=!tp!"
+  set "gnz=0"
+  for /l %%_ in (1,1,16) do if "!gnz!"=="0" for /l %%_ in (1,1,16) do if "!gnz!"=="0" for /l %%_ in (1,1,16) do if "!gnz!"=="0" (
+    for %%Q in (!gnq!) do (
+      set "gnk=!TK%%Q!"
+      set "gnv=!TV%%Q!"
+    )
+    set /a gnq1=gnq+1
+    for %%Q in (!gnq1!) do set "gnn=!TK%%Q!!TV%%Q!"
+    if "!gnk!"=="I" (
+      if /i "!gnv!"=="!VMN!" if not "!gnn!"=="O:=" set "ncf=1"
+      if /i "!gnv!"=="exit" set "ncf=1"
+      if defined VBRK if /i "!gnv!"=="break" set "ncf=1"
+      if defined VBRK if /i "!gnv!"=="continue" set "ncf=1"
+    )
+    if "!gnk!!gnv!"=="Kbegin" set /a gnd+=1
+    if "!gnk!!gnv!"=="Kcase" set /a gnd+=1
+    if "!gnk!!gnv!"=="Krecord" set /a gnd+=1
+    if "!gnk!!gnv!"=="Krepeat" set /a gnd+=1
+    if "!gnk!!gnv!"=="Kend" set /a gnd-=1
+    if "!gnk!!gnv!"=="Kuntil" set /a gnd-=1
+    if "!gnk!"=="E" set "gnz=1"
+    if !gnd! LSS 0 set "gnz=1"
+    if !gnd!==0 if "!gnk!!gnv!"=="O;" set "gnz=1"
+    set /a gnq+=1
+  )
+  exit /b 0
+)
+
+rem vseg N: close the current segment and open segment N
+:vseg
+(
+  echo(rem.
+  echo(!@R!
+  echo(if !@B!!VPC!!@B!==%1 for !@P!!@P!@ in (!@B!SP!@B!^) do (
+  if defined NEST!sc! echo(set "D!lev!=!@P!!@P!@"
+  exit /b 0
+)
+
+rem vret: return from the current activation of the VM routine
+:vret
+(
+  for %%S in (!VMP!) do if not "!YR%%S!"=="0" echo(set "RV=!@B!!CP!$r!@B!"
+  echo(set /a "SP=!CFR!-1"
+  echo(if !@B!SP!@B! LSS !@P!SP!@P! (set "!VRV!=0"!@R! else for !@P!!@P!@ in (!@B!SP!@B!^) do set "!VPC!=!@B!F!@P!!@P!@_$c!@B!"
+  exit /b 0
+)
+
+rem vmblock: body of a VM routine (called from :block at 'begin')
+:vmblock
+set /a dp+=1
+(
+  set "vo%dp%=!VMP!"
+  set "vn%dp%=!VMN!"
+  set "vf%dp%=!CFR!"
+  set "vp%dp%=!CP!"
+  set "vu%dp%=!VPC!"
+  set "vr%dp%=!VRV!"
+  set "vs%dp%=!vsn!"
+  set "vk%dp%=!VBRK!"
+  set "vc%dp%=!VCNT!"
+  set "VMP=%1"
+  set "VMN=!YN%1!"
+  set "CFR=!@P!!@P!@"
+  set "CP=F!CFR!_"
+  set "VPC=F!@P!SP!@P!_$P"
+  set "VRV=F!@P!SP!@P!_$v"
+  set "vsn=1"
+  set "VBRK="
+  set "VCNT="
+  echo(set "!VRV!=1"
+  echo(set "!VPC!=1"
+  set "vh="
+  for /l %%_ in (1,1,8) do set "vh=!vh!for /l !@P!!@P!_ in (1,1,16^) do if !@B!!VRV!!@B!==1 "
+  echo(!vh!(
+  echo(if !@B!!VPC!!@B!==1 for !@P!!@P!@ in (!@B!SP!@B!^) do (
+  if defined NEST!sc! echo(set "D!lev!=!@P!!@P!@"
+  call :procentry %1
+  for %%V in (!VL%sc%!) do call :varinit %%V
+  for /l %%I in (1,1,!nic!) do if "!ICS%%I!"=="!sc!" (
+    set "icx=!IC%%I:%%SP%%=%%%%@!"
+    echo(!icx!
+  )
+  call :ccompound
+  call :vret
+  echo(rem.
+  echo(!@R!
+  echo(!@R!
+  echo(exit /b 0
+  set "VMP=!vo%dp%!"
+  set "VMN=!vn%dp%!"
+  set "CFR=!vf%dp%!"
+  set "CP=!vp%dp%!"
+  set "VPC=!vu%dp%!"
+  set "VRV=!vr%dp%!"
+  set "vsn=!vs%dp%!"
+  set "VBRK=!vk%dp%!"
+  set "VCNT=!vc%dp%!"
+  set /a dp-=1
+  exit /b 0
+)
+
+:ccompound
+(
+  if not "!tk!!tv!"=="Kbegin" call :err "'begin' expected"
+  %ADV%
+  call :cstmtlist
+  if not "!tk!!tv!"=="Kend" call :err "'end' expected but '!tv!' found"
+  %ADV%
+  exit /b 0
+)
+
+:cstmtlist
+(
+  call :cstmt
+  for /l %%_ in (1,1,16) do if "!tk!!tv!"=="O;" for /l %%_ in (1,1,16) do if "!tk!!tv!"=="O;" for /l %%_ in (1,1,16) do if "!tk!!tv!"=="O;" (
+    %ADV%
+    call :cstmt
+  )
+  exit /b 0
+)
+
+rem cstmt: a statement of a VM routine
+:cstmt
+set /a dp+=1
+(
+  set "cv%dp%=!tmpn!"
+  call :needcfg
+  if "!ncf!"=="0" (call :stmt) else if "!tk!"=="K" (
+    if "!tv!"=="begin" (call :ccompound) else if "!tv!"=="if" (call :c_if) else if "!tv!"=="while" (call :c_while) else if "!tv!"=="repeat" (call :c_repeat) else if "!tv!"=="for" (call :c_for) else if "!tv!"=="case" (call :c_case) else if "!tv!"=="with" (call :c_with) else call :stmt
+  ) else if /i "!tk!!tv!"=="Iexit" (call :c_exit) else if /i "!tk!!tv!"=="Ibreak" (call :c_jump !VBRK!) else if /i "!tk!!tv!"=="Icontinue" (call :c_jump !VCNT!) else call :stmt
+  set "tmpn=!cv%dp%!"
+  set /a dp-=1
+  exit /b 0
+)
+
+:c_exit
+(
+  %ADV%
+  if "!tk!!tv!"=="O(" (
+    %ADV%
+    call :expr
+    %POP%
+    for %%S in (!VMP!) do call :convert !YR%%S!
+    for %%S in (!VMP!) do for %%C in (!YR%%S!) do if "!TC%%C!"=="O" (echo(set /a "!CP!$r=!xv!") else echo(set "!CP!$r=!xv!"
+    %ADV%
+  )
+  call :vret
+  set /a vsn+=1
+  call :vseg !vsn!
+  exit /b 0
+)
+
+rem c_jump LABEL: break / continue inside a segmented loop
+:c_jump
+(
+  %ADV%
+  echo(set "!VPC!=%1"
+  set /a vsn+=1
+  call :vseg !vsn!
+  exit /b 0
+)
+
+:c_if
+set /a dp+=1
+(
+  %ADV%
+  call :cond
+  if not "!tk!!tv!"=="Kthen" call :err "'then' expected"
+  %ADV%
+  set /a "vsn+=3, va%dp%=vsn-2, vb%dp%=vsn-1, vx%dp%=vsn"
+  echo(if !ct! NEQ 0 (set "!VPC!=!va%dp%!"!@R! else set "!VPC!=!vb%dp%!"
+  call :vseg !va%dp%!
+  call :cstmt
+  echo(set "!VPC!=!vx%dp%!"
+  call :vseg !vb%dp%!
+  if "!tk!!tv!"=="Kelse" (
+    %ADV%
+    call :cstmt
+  )
+  echo(set "!VPC!=!vx%dp%!"
+  call :vseg !vx%dp%!
+  set /a dp-=1
+  exit /b 0
+)
+
+:c_while
+set /a dp+=1
+(
+  %ADV%
+  set /a "vsn+=3, va%dp%=vsn-2, vb%dp%=vsn-1, vx%dp%=vsn"
+  echo(set "!VPC!=!va%dp%!"
+  call :vseg !va%dp%!
+  call :cond
+  if not "!tk!!tv!"=="Kdo" call :err "'do' expected"
+  %ADV%
+  echo(if !ct!==0 (set "!VPC!=!vx%dp%!"!@R! else set "!VPC!=!vb%dp%!"
+  call :vseg !vb%dp%!
+  set "vk%dp%=!VBRK!"
+  set "vc%dp%=!VCNT!"
+  set "VBRK=!vx%dp%!"
+  set "VCNT=!va%dp%!"
+  call :cstmt
+  set "VBRK=!vk%dp%!"
+  set "VCNT=!vc%dp%!"
+  echo(set "!VPC!=!va%dp%!"
+  call :vseg !vx%dp%!
+  set /a dp-=1
+  exit /b 0
+)
+
+:c_repeat
+set /a dp+=1
+(
+  %ADV%
+  set /a "vsn+=3, va%dp%=vsn-2, vb%dp%=vsn-1, vx%dp%=vsn"
+  echo(set "!VPC!=!va%dp%!"
+  call :vseg !va%dp%!
+  set "vk%dp%=!VBRK!"
+  set "vc%dp%=!VCNT!"
+  set "VBRK=!vx%dp%!"
+  set "VCNT=!vb%dp%!"
+  call :cstmtlist
+  set "VBRK=!vk%dp%!"
+  set "VCNT=!vc%dp%!"
+  if not "!tk!!tv!"=="Kuntil" call :err "'until' expected"
+  %ADV%
+  echo(set "!VPC!=!vb%dp%!"
+  call :vseg !vb%dp%!
+  call :cond
+  echo(if !ct! NEQ 0 (set "!VPC!=!vx%dp%!"!@R! else set "!VPC!=!va%dp%!"
+  call :vseg !vx%dp%!
+  set /a dp-=1
+  exit /b 0
+)
+
+:c_for
+set /a dp+=1
+(
+  %ADV%
+  call :desig
+  if not "!dd!"=="0" call :err "simple variable expected as for-loop counter"
+  set "vn%dp%=!dn!"
+  if not "!tk!!tv!"=="O:=" call :err "':=' expected"
+  %ADV%
+  call :expr
+  %POP%
+  echo(set /a "!vn%dp%!=!xv!"
+  set "vo%dp%=GTR"
+  set "vi%dp%=+"
+  if "!tk!!tv!"=="Kdownto" (
+    set "vo%dp%=LSS"
+    set "vi%dp%=-"
+  ) else if not "!tk!!tv!"=="Kto" call :err "'to' expected"
+  %ADV%
+  call :expr
+  %POP%
+  %TMP%
+  set "vt%dp%=!tn!"
+  echo(set /a "!tn!=!xv!"
+  if not "!tk!!tv!"=="Kdo" call :err "'do' expected"
+  %ADV%
+  set /a "vsn+=4, va%dp%=vsn-3, vb%dp%=vsn-2, vc%dp%=vsn-1, vx%dp%=vsn"
+  echo(set "!VPC!=!va%dp%!"
+  call :vseg !va%dp%!
+  echo(if !@B!!vn%dp%!!@B! !vo%dp%! !@B!!vt%dp%!!@B! (set "!VPC!=!vx%dp%!"!@R! else set "!VPC!=!vb%dp%!"
+  call :vseg !vb%dp%!
+  set "vk%dp%=!VBRK!"
+  set "vj%dp%=!VCNT!"
+  set "VBRK=!vx%dp%!"
+  set "VCNT=!vc%dp%!"
+  call :cstmt
+  set "VBRK=!vk%dp%!"
+  set "VCNT=!vj%dp%!"
+  echo(set "!VPC!=!vc%dp%!"
+  call :vseg !vc%dp%!
+  echo(set /a "!vn%dp%!!vi%dp%!=1"
+  echo(set "!VPC!=!va%dp%!"
+  call :vseg !vx%dp%!
+  set /a dp-=1
+  exit /b 0
+)
+
+:c_case
+set /a dp+=1
+(
+  %ADV%
+  call :expr
+  %POP%
+  %TMP%
+  set "vs%dp%=!tn!"
+  echo(set /a "!tn!=!xv!"
+  if not "!tk!!tv!"=="Kof" call :err "'of' expected"
+  %ADV%
+  %TMP%
+  set "vm%dp%=!tn!"
+  set /a "vsn+=1, vx%dp%=vsn"
+  for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="Kend" if not "!tk!!tv!"=="Kelse" if not "!tk!!tv!"=="Iotherwise" for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="Kend" if not "!tk!!tv!"=="Kelse" if not "!tk!!tv!"=="Iotherwise" (
+    echo(set "!vm%dp%!=0"
+    for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O:" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O:" (
+      call :expr
+      %POP%
+      %IFOP%
+      set "vl_=!io!"
+      if "!tk!!tv!"=="O.." (
+        %ADV%
+        call :expr
+        %POP%
+        %IFOP%
+        echo(if !@B!!vs%dp%!!@B! GEQ !vl_! if !@B!!vs%dp%!!@B! LEQ !io! set "!vm%dp%!=1"
+      ) else echo(if !@B!!vs%dp%!!@B! EQU !vl_! set "!vm%dp%!=1"
+      if "!tk!!tv!"=="O," %ADV%
+    )
+    %ADV%
+    set /a "vsn+=2, va%dp%=vsn-1, vb%dp%=vsn"
+    echo(if !@B!!vm%dp%!!@B!==1 (set "!VPC!=!va%dp%!"!@R! else set "!VPC!=!vb%dp%!"
+    call :vseg !va%dp%!
+    call :cstmt
+    echo(set "!VPC!=!vx%dp%!"
+    call :vseg !vb%dp%!
+    if "!tk!!tv!"=="O;" %ADV%
+  )
+  if "!tk!!tv!"=="Kelse" (
+    set "tk=I"
+    set "tv=otherwise"
+  )
+  if /i "!tk!!tv!"=="Iotherwise" (
+    %ADV%
+    call :cstmtlist
+  )
+  echo(set "!VPC!=!vx%dp%!"
+  call :vseg !vx%dp%!
+  if not "!tk!!tv!"=="Kend" call :err "'end' expected after case"
+  %ADV%
+  set /a dp-=1
+  exit /b 0
+)
+
+:c_with
+set /a dp+=1
+(
+  set "wn%dp%=!nws!"
+  for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="Kdo" (
+    %ADV%
+    call :desig
+    set /a nws+=1
+    if "!dd!"=="1" (
+      %TMP%
+      echo(set "!tn!=!@B!!dn!!@B!"
+      set "WSN!nws!=!tn!"
+    ) else set "WSN!nws!=!dn!"
+    set "WSD!nws!=!dd!"
+    set "WST!nws!=!dt!"
+  )
+  %ADV%
+  call :cstmt
+  set "nws=!wn%dp%!"
   set /a dp-=1
   exit /b 0
 )
@@ -489,7 +909,7 @@ rem lookup NAME -> fs (symbol id or empty), walking the scope chain.
 rem pfx LEVEL -> px, the frame prefix of a variable declared at LEVEL.
 :pfx
 (
-  if "%1"=="0" (set "px=G_") else if "%1"=="!lev!" (set "px=F!@P!SP!@P!_") else set "px=F!@P!D%1!@P!_"
+  if "%1"=="0" (set "px=G_") else if "%1"=="!lev!" (set "px=F!CFR!_") else set "px=F!@P!D%1!@P!_"
   exit /b 0
 )
 
@@ -990,7 +1410,7 @@ set /a dp+=1
     set "LW="
     set "sc=!ps%dp%!"
     set /a lev+=1, tmpn=0
-    set "CP=F!@P!SP!@P!_"
+    set "CP=F!CFR!_"
     for %%F in (!pf%dp%!) do (
       set "BLAB=!YX%%F!"
       set "BSYM=%%F"
@@ -2605,9 +3025,16 @@ set /a dp+=1
   )
   set "cr%dp%="
   for /l %%L in (1,1,!lev!) do (
-    if %%L LSS !lev! (set "cr%dp%=!cr%dp%!!@A! set "D%%L=!@P!D%%L!@P!"") else if defined NEST!sc! set "cr%dp%=!cr%dp%!!@A! set "D%%L=!@P!SP!@P!""
+    if %%L LSS !lev! (set "cr%dp%=!cr%dp%!!@A! set "D%%L=!@P!D%%L!@P!"") else if defined NEST!sc! set "cr%dp%=!cr%dp%!!@A! set "D%%L=!CFR!""
   )
-  for %%F in (!cf%dp%!) do echo(set /a SP=!@P!SP!@P!+1!cl%dp%! !@A! call :!YX%%F! !@A! set "SP=!@P!SP!@P!"!cr%dp%!
+  set "cvm%dp%=0"
+  if defined VMP if "!cf%dp%!"=="!VMP!" set "cvm%dp%=1"
+  if "!cvm%dp%!"=="1" (
+    set /a vsn+=1
+    echo(set "!CP!$c=!vsn!"
+    echo(set /a SP=!CFR!+1!cl%dp%! !@A! set "!VPC!=1"
+    call :vseg !vsn!
+  ) else for %%F in (!cf%dp%!) do echo(set /a SP=!CFR!+1!cl%dp%! !@A! call :!YX%%F! !@A! set "SP=!CFR!"!cr%dp%!
   for %%F in (!cf%dp%!) do if not "!YR%%F!"=="0" (
     %TMP%
     echo(set "!tn!=!@B!RV!@B!"
