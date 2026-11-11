@@ -32,6 +32,9 @@ if "!PC_MODE!"=="tokens" (
 )
 set "KF=!TEMP!\pc_k_!RANDOM!!RANDOM!.txt"
 break> "!KF!"
+set "pdn=0"
+call :cgscan
+
 call :compile > "!PC_OUT!"
 if defined USE_SCMP (
   call :copylib SCMP
@@ -401,6 +404,11 @@ set /a dp+=1
     )
   )
   if not "!tk!!tv!"=="Kbegin" call :err "'begin' expected"
+  if not "!bs%dp%!"=="0" for %%S in (!bs%dp%!) do if defined YG%%S (
+    call :gbody %%S
+    set /a dp-=1
+    exit /b 0
+  )
   set "vmq=0"
   if not "!bs%dp%!"=="0" for %%S in (!bs%dp%!) do call :recscan !YN%%S!
   if "!vmq!"=="1" (
@@ -438,6 +446,117 @@ rem segments "if !PC!==N for %%@ in (!SP!) do ( ... )" inside one block; a
 rem recursive call pushes a frame and jumps to segment 1 without "call", so the
 rem depth is not limited by cmd and a call costs one loop step.
 rem ===========================================================================
+
+rem ===========================================================================
+rem cgscan: token pre-pass that finds groups of mutually recursive sibling
+rem routines. For declaration occurrence k (in token order): PDK<k> = key of
+rem the routine. For a key in a group: GRP<key> = group, GE<key> = entry
+rem segment. GN<g> = routines with a body, GM<g> = members, GK<g> = keys.
+rem ===========================================================================
+:cgscan
+(
+  set /a "po=0, kn=0, cs=0"
+  for /l %%I in (1,1,!nt!) do (
+    set "ck=!TK%%I!"
+    set "cv=!TV%%I!"
+    set "ct="
+    if !cs! GTR 0 for %%C in (!cs!) do set "ct=!CST%%C!"
+    set /a cn=%%I+1
+    for %%N in (!cn!) do (
+      set "cnk=!TK%%N!"
+      set "cnv=!TV%%N!"
+    )
+    set "cdecl=0"
+    if "!ck!!cv!"=="Kprocedure" set "cdecl=1"
+    if "!ck!!cv!"=="Kfunction" set "cdecl=1"
+    if "!cdecl!"=="1" if not "!cnk!"=="I" set "cdecl=0"
+    if "!cdecl!"=="1" if "!ct!"=="B" set "cdecl=0"
+    if "!cdecl!"=="1" if "!ct!"=="H" set "cdecl=0"
+    if "!cdecl!"=="1" (
+      set /a po+=1
+      set "cpar=0"
+      if !cs! GTR 0 for %%C in (!cs!) do set "cpar=!CSK%%C!"
+      set "ckey="
+      for %%N in (!cnv!) do for %%P in (!cpar!) do set "ckey=!KEY_%%P_%%N!"
+      if not defined ckey (
+        set /a kn+=1
+        set "ckey=!kn!"
+        for %%N in (!cnv!) do for %%P in (!cpar!) do set "KEY_%%P_%%N=!kn!"
+        set "KPA!kn!=!cpar!"
+        set "KNM!kn!=!cnv!"
+      )
+      set "PDK!po!=!ckey!"
+      set /a cs+=1
+      for %%C in (!cs!) do (
+        set "CSK%%C=!ckey!"
+        set "CST%%C=H"
+        set "CSD%%C=0"
+      )
+    ) else if "!ct!"=="H" (
+      for %%C in (!cs!) do (
+        if "!ck!!cv!"=="O(" set /a CSD%%C+=1
+        if "!ck!!cv!"=="O)" set /a CSD%%C-=1
+        if "!ck!!cv!"=="O;" if "!CSD%%C!"=="0" (
+          set "CST%%C=D"
+          if /i "!cnk!!cnv!"=="Iforward" set /a cs-=1
+          if /i "!cnk!!cnv!"=="Iexternal" set /a cs-=1
+        )
+      )
+    ) else if "!ct!"=="D" (
+      if "!ck!!cv!"=="Kbegin" for %%C in (!cs!) do (
+        set "CST%%C=B"
+        set "CSD%%C=1"
+        set "KB!CSK%%C!=1"
+      )
+    ) else if "!ct!"=="B" (
+      for %%C in (!cs!) do (
+        if "!ck!!cv!"=="Kbegin" set /a CSD%%C+=1
+        if "!ck!!cv!"=="Kcase" set /a CSD%%C+=1
+        if "!ck!!cv!"=="Kend" (
+          set /a CSD%%C-=1
+          if "!CSD%%C!"=="0" set /a cs-=1
+        )
+        if "!ck!"=="I" for %%K in (!CSK%%C!) do if not defined KRS_%%K_!cv! (
+          set "KRS_%%K_!cv!=1"
+          set "KR%%K=!KR%%K! !cv!"
+        )
+      )
+    )
+  )
+  rem edges between siblings
+  for /l %%P in (1,1,!kn!) do for %%A in (!KPA%%P!) do for %%N in (!KR%%P!) do if defined KEY_%%A_%%N (
+    for %%Q in (!KEY_%%A_%%N!) do set "E_%%P_%%Q=1"
+  )
+  rem transitive closure (only routines that call a sibling)
+  set "cgl="
+  for /l %%P in (1,1,!kn!) do (
+    set "cgx="
+    for /l %%Q in (1,1,!kn!) do if defined E_%%P_%%Q set "cgx=1"
+    if defined cgx set "cgl=!cgl! %%P"
+  )
+  for %%K in (!cgl!) do for %%I in (!cgl!) do if defined E_%%I_%%K for %%J in (!cgl!) do if defined E_%%K_%%J set "E_%%I_%%J=1"
+  rem groups: mutual reachability between different routines
+  set "ng=0"
+  for %%I in (!cgl!) do if not defined GRP%%I (
+    set "cgm="
+    for %%J in (!cgl!) do if not "%%I"=="%%J" if defined E_%%I_%%J if defined E_%%J_%%I set "cgm=!cgm! %%J"
+    if defined cgm (
+      set /a ng+=1
+      set "GK!ng!=%%I!cgm!"
+      set "cge=0"
+      set "cgb=0"
+      for %%J in (%%I!cgm!) do (
+        set /a cge+=1
+        set "GRP%%J=!ng!"
+        set "GE%%J=!cge!"
+        if defined KB%%J set /a cgb+=1
+      )
+      set "GM!ng!=!cge!"
+      set "GN!ng!=!cgb!"
+    )
+  )
+  exit /b 0
+)
 
 rem recscan NAME: is NAME called inside the body that starts at the current
 rem token? -> vmq=1 (0 when the body uses goto/labels)
@@ -489,7 +608,7 @@ rem segmented loop) -> ncf=1
     set /a gnq1=gnq+1
     for %%Q in (!gnq1!) do set "gnn=!TK%%Q!!TV%%Q!"
     if "!gnk!"=="I" (
-      if /i "!gnv!"=="!VMN!" if not "!gnn!"=="O:=" set "ncf=1"
+      if defined VMGN_!gnv! if not "!gnn!"=="O:=" set "ncf=1"
       if /i "!gnv!"=="exit" set "ncf=1"
       if defined VBRK if /i "!gnv!"=="break" set "ncf=1"
       if defined VBRK if /i "!gnv!"=="continue" set "ncf=1"
@@ -527,6 +646,107 @@ rem vret: return from the current activation of the VM routine
   exit /b 0
 )
 
+rem gbody SYM: body of a member of a mutually recursive group: its segments go
+rem to the group file; after the last member the group block is emitted.
+:gbody
+set /a dp+=1
+(
+  set "gg%dp%=!YG%1!"
+  for %%G in (!gg%dp%!) do (
+    if not defined GF%%G (
+      set "GF%%G=!TEMP!\pc_g%%G_!RANDOM!!RANDOM!.txt"
+      break>"!GF%%G!"
+    )
+    if not defined GV%%G set "GV%%G=!GM%%G!"
+    set "hf%dp%=!GF%%G!"
+  )
+  call :gseg %1 >> "!hf%dp%!"
+  for %%G in (!gg%dp%!) do (
+    set /a GN%%G-=1
+    if !GN%%G! LEQ 0 call :gemit %%G
+  )
+  set /a dp-=1
+  exit /b 0
+)
+
+rem gseg SYM: the segments of one group member
+:gseg
+set /a dp+=1
+(
+  set "vo%dp%=!VMP!"
+  set "vn%dp%=!VMN!"
+  set "vf%dp%=!CFR!"
+  set "vp%dp%=!CP!"
+  set "vu%dp%=!VPC!"
+  set "vr%dp%=!VRV!"
+  set "vs%dp%=!vsn!"
+  set "vk%dp%=!VBRK!"
+  set "vc%dp%=!VCNT!"
+  set "vg%dp%=!VMGR!"
+  set "VMP=%1"
+  set "VMN=!YN%1!"
+  set "VMGR=!YG%1!"
+  set "CFR=!@P!!@P!@"
+  set "CP=F!CFR!_"
+  set "VPC=F!@P!SP!@P!_$P"
+  set "VRV=F!@P!SP!@P!_$v"
+  for %%G in (!VMGR!) do set "vsn=!GV%%G!"
+  set "VBRK="
+  set "VCNT="
+  for %%G in (!VMGR!) do for %%K in (!GK%%G!) do for %%N in (!KNM%%K!) do set "VMGN_%%N=1"
+  echo(if !@B!!VPC!!@B!==!YE%1! for !@P!!@P!@ in (!@B!SP!@B!^) do (
+  if defined NEST!sc! echo(set "D!lev!=!@P!!@P!@"
+  call :procentry %1
+  for %%V in (!VL%sc%!) do call :varinit %%V
+  for /l %%I in (1,1,!nic!) do if "!ICS%%I!"=="!sc!" (
+    set "icx=!IC%%I:%%SP%%=%%%%@!"
+    echo(!icx!
+  )
+  call :ccompound
+  call :vret
+  echo(rem.
+  echo(!@R!
+  for %%G in (!VMGR!) do (
+    set "GV%%G=!vsn!"
+    for %%K in (!GK%%G!) do for %%N in (!KNM%%K!) do set "VMGN_%%N="
+  )
+  set "VMP=!vo%dp%!"
+  set "VMN=!vn%dp%!"
+  set "CFR=!vf%dp%!"
+  set "CP=!vp%dp%!"
+  set "VPC=!vu%dp%!"
+  set "VRV=!vr%dp%!"
+  set "vsn=!vs%dp%!"
+  set "VBRK=!vk%dp%!"
+  set "VCNT=!vc%dp%!"
+  set "VMGR=!vg%dp%!"
+  set /a dp-=1
+  exit /b 0
+)
+
+rem gemit G: entry stubs of the members and the shared dispatch block
+:gemit
+(
+  for %%K in (!GK%1!) do if defined GX%%K (
+    echo(:!GX%%K!
+    echo(set "@VE=!GE%%K!"
+    echo(goto :G%1
+  )
+  echo(:G%1
+  echo((
+  echo(set "F!@P!SP!@P!_$v=1"
+  echo(set "F!@P!SP!@P!_$P=!@B!@VE!@B!"
+  set "vh="
+  for /l %%_ in (1,1,8) do set "vh=!vh!for /l !@P!!@P!_ in (1,1,16^) do if !@B!F!@P!SP!@P!_$v!@B!==1 "
+  echo(!vh!(
+  type "!GF%1!"
+  echo(!@R!
+  echo(exit /b 0
+  echo(!@R!
+  del "!GF%1!" 2>nul
+  exit /b 0
+)
+
 rem vmblock: body of a VM routine (called from :block at 'begin')
 :vmblock
 set /a dp+=1
@@ -540,6 +760,8 @@ set /a dp+=1
   set "vs%dp%=!vsn!"
   set "vk%dp%=!VBRK!"
   set "vc%dp%=!VCNT!"
+  set "vg%dp%=!VMGR!"
+  set "VMGR="
   set "VMP=%1"
   set "VMN=!YN%1!"
   set "CFR=!@P!!@P!@"
@@ -547,6 +769,7 @@ set /a dp+=1
   set "VPC=F!@P!SP!@P!_$P"
   set "VRV=F!@P!SP!@P!_$v"
   set "vsn=1"
+  set "VMGN_!VMN!=1"
   set "VBRK="
   set "VCNT="
   echo(set "!VRV!=1"
@@ -568,6 +791,8 @@ set /a dp+=1
   echo(!@R!
   echo(!@R!
   echo(exit /b 0
+  set "VMGN_!VMN!="
+  set "VMGR=!vg%dp%!"
   set "VMP=!vo%dp%!"
   set "VMN=!vn%dp%!"
   set "CFR=!vf%dp%!"
@@ -1309,6 +1534,9 @@ rem procedure / function declaration
 :procdecl
 set /a dp+=1
 (
+  set /a pdn+=1
+  set "pq%dp%="
+  for %%Q in (!pdn!) do set "pq%dp%=!PDK%%Q!"
   set "pk%dp%=!tv!"
   %ADV%
   set "pn%dp%=!tv!"
@@ -1395,6 +1623,11 @@ set /a dp+=1
     )
     set "sc=!os%dp%!"
     set /a lev-=1
+  )
+  if defined pq%dp% for %%K in (!pq%dp%!) do if defined GRP%%K for %%S in (!pf%dp%!) do (
+    set "YG%%S=!GRP%%K!"
+    set "YE%%S=!GE%%K!"
+    set "GX%%K=!YX%%S!"
   )
   if not "!tk!!tv!"=="O;" call :err "';' expected after procedure heading"
   %ADV%
@@ -3028,11 +3261,16 @@ set /a dp+=1
     if %%L LSS !lev! (set "cr%dp%=!cr%dp%!!@A! set "D%%L=!@P!D%%L!@P!"") else if defined NEST!sc! set "cr%dp%=!cr%dp%!!@A! set "D%%L=!CFR!""
   )
   set "cvm%dp%=0"
+  set "cve%dp%=1"
   if defined VMP if "!cf%dp%!"=="!VMP!" set "cvm%dp%=1"
+  if defined VMGR for %%F in (!cf%dp%!) do if "!YG%%F!"=="!VMGR!" (
+    set "cvm%dp%=1"
+    set "cve%dp%=!YE%%F!"
+  )
   if "!cvm%dp%!"=="1" (
     set /a vsn+=1
     echo(set "!CP!$c=!vsn!"
-    echo(set /a SP=!CFR!+1!cl%dp%! !@A! set "!VPC!=1"
+    echo(set /a SP=!CFR!+1!cl%dp%! !@A! set "!VPC!=!cve%dp%!"
     call :vseg !vsn!
   ) else for %%F in (!cf%dp%!) do echo(set /a SP=!CFR!+1!cl%dp%! !@A! call :!YX%%F! !@A! set "SP=!CFR!"!cr%dp%!
   for %%F in (!cf%dp%!) do if not "!YR%%F!"=="0" (

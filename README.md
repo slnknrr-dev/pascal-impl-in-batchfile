@@ -67,6 +67,9 @@ Batch is a hostile target, and the design follows from measurements of
   frame and jumps to the first segment instead of using `call`. Only the
   statements that contain the recursive call, `exit`, or a jump out of a split
   loop are split; everything else stays structured.
+- Mutually recursive sibling routines (found by a call-graph pre-pass) share
+  one dispatch loop: each keeps a short entry label, and calls inside the
+  group jump to the entry segment of the callee.
 - `var` parameters pass the name of the variable; arrays and records are
   families of variables (`G_a_3`, `G_rec_field`).
 - Strings are plain environment variables read with delayed expansion, so any
@@ -85,9 +88,9 @@ Batch is a hostile target, and the design follows from measurements of
   Turbo Pascal (` 1.2345678000E+00`).
 - `goto` works only for labels on statements of the outermost `begin ... end`
   of a routine.
-- Self-recursive routines run in VM mode and have no depth limit; indirect
-  (mutual) recursion still uses `call` and is limited to about 200 levels by
-  `cmd`.
+- Recursive routines run in VM mode and have no depth limit. Recursion that
+  goes through a routine of another nesting level still uses `call` and is
+  limited to about 200 levels by `cmd`.
 - On the console, an empty input line counts as end of input for `eof`.
 - Objects, classes, units and procedural types are not supported.
 - Batch is slow: compiling a 40-line program takes several seconds, and each
