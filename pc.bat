@@ -2103,6 +2103,20 @@ rem convert TYPE: adapt the popped operand to the class of TYPE
     set "xc=!TC%%C!"
     set "xo=!TO%%C!"
   )
+  if "!cc!"=="S" if "!xc!"=="A" call :catostr
+  if "!cc!"=="A" if not "!xc!"=="A" (
+    call :isca %1
+    if "!ica!"=="1" (
+      %TMP%
+      set "cfn=!tn!"
+      set "cft=%1"
+      call :strtoca
+      set "xv=!cfn!"
+      set "xq=n"
+      set "xt=%1"
+      set "xn="
+    )
+  )
   if "!cc!"=="S" if "!xc!"=="O" call :chtext
   if "!cc!"=="R" if "!xc!"=="O" call :toreal
   if "!cc!"=="O" if "!xc!"=="R" (
@@ -2115,6 +2129,46 @@ rem convert TYPE: adapt the popped operand to the class of TYPE
     set "xn=!tn!"
     set "xt=1"
   )
+  exit /b 0
+)
+
+rem isca TYPE: is TYPE an array of char (ISO string)? -> ica=1
+:isca
+(
+  set "ica=0"
+  if "!TC%1!"=="A" for %%E in (!TEL%1!) do if "!TO%%E!"=="C" if not "!TC%%E!"=="A" set "ica=1"
+  exit /b 0
+)
+
+rem catostr: the popped char-array operand -> string temporary
+:catostr
+(
+  for %%C in (!xt!) do set /a "can=THI%%C-TLO%%C"
+  if "!xq!"=="d" (set "can_=!@B!!xv!!@B!") else set "can_=!xv!"
+  %TMP%
+  echo(set "!tn!="
+  echo(for !@P!!@P!z in (!can_!^) do for /l !@P!!@P!y in (0,1,!can!^) do for !@P!!@P!x in (!@B!!@P!!@P!z_!@P!!@P!y!@B!^) do if defined @C!@P!!@P!x set "!tn!=!@B!!tn!!@B!!@B!@C!@P!!@P!x:~1!@B!"
+  set "xv=!@B!!tn!!@B!"
+  set "xt=4"
+  set "xq=s"
+  set "xn=!tn!"
+  exit /b 0
+)
+
+rem strtoca: fill the char array named cfn (text; dynamic names as !v!) of
+rem type cft from the popped string/char operand, padding with spaces
+:strtoca
+(
+  for %%C in (!xt!) do if "!TC%%C!"=="O" call :chtext
+  set /a "can=THI%cft%-TLO%cft%"
+  set "cap="
+  for /l %%_ in (0,1,!can!) do set "cap=!cap! "
+  echo(set "@sq=!xv!!cap!"
+  echo(for !@P!!@P!z in (!cfn!^) do for /l !@P!!@P!y in (0,1,!can!^) do (
+  echo(set "@ch=!@B!@sq:~!@P!!@P!y,1!@B!"
+  call :copylib ORD
+  echo(set /a "!@P!!@P!z_!@P!!@P!y=@rd"
+  echo(!@R!
   exit /b 0
 )
 
@@ -2401,6 +2455,22 @@ rem reduce: apply the operator on top of the operator stack
       set "af=!TO%%C!"
     )
     if "!aq!"=="c" if "!ac!"=="O" if "!av:~0,1!"=="-" set "av=(!av!)"
+    if "!bc!"=="A" if not "!op!"=="in" (
+      call :isca !bt!
+      if "!ica!"=="1" (
+        set "xt=!bt!" & set "xv=!bv!" & set "xq=!bq!" & set "xn=!bn!"
+        call :catostr
+        set "bt=!xt!" & set "bv=!xv!" & set "bq=!xq!" & set "bn=!xn!" & set "bc=S" & set "bf="
+      )
+    )
+    if "!ac!"=="A" (
+      call :isca !at!
+      if "!ica!"=="1" (
+        set "xt=!at!" & set "xv=!av!" & set "xq=!aq!" & set "xn=!an!"
+        call :catostr
+        set "at=!xt!" & set "av=!xv!" & set "aq=!xq!" & set "an=!xn!" & set "ac=S" & set "af="
+      )
+    )
     set "ok=0"
     if "!ac!"=="T" set "ok=2"
     if "!bc!"=="T" if not "!op!"=="in" set "ok=2"
@@ -3109,6 +3179,15 @@ rem assign: designator (d*) := value on the operand stack
 (
   %POP%
   for %%C in (!dt!) do set "ac=!TC%%C!"
+  if "!ac!"=="A" for %%C in (!xt!) do if not "!TC%%C!"=="A" (
+    call :isca !dt!
+    if "!ica!"=="1" (
+      if "!dd!"=="0" (set "cfn=!dn!") else set "cfn=!@B!!dn!!@B!"
+      set "cft=!dt!"
+      call :strtoca
+      exit /b 0
+    )
+  )
   if "!ac!"=="R" set "ac=S"
   if "!ac!"=="T" (
     call :setval
@@ -3450,6 +3529,13 @@ set /a dp+=1
         set "wc%dp%=!TC%%C!"
         set "wo%dp%=!TO%%C!"
       )
+      if "!wc%dp%!"=="A" (
+        call :isca !xt!
+        if "!ica!"=="1" (
+          call :catostr
+          set "wc%dp%=S"
+        )
+      )
       if "!wc%dp%!"=="R" (
         call :wreal
         set "wx%dp%=!@B!@w!@B!"
@@ -3594,6 +3680,10 @@ set /a dp+=1
       )
       if defined rf%dp% echo(!rf%dp%!
       echo(!rg%dp%!
+      if "!rc%dp%!"=="A" (
+        call :isca !dt!
+        if "!ica!"=="1" set "rc%dp%=S"
+      )
       if "!rc%dp%!"=="S" (
         set "xv=!@B!@IN!@B!"
         set "xt=4"
