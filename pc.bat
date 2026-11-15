@@ -400,10 +400,14 @@ rem In: BLAB (label), BSYM (procedure symbol, 0 for the program).
 set /a dp+=1
 (
   set "bl%dp%=!BLAB!"
+  set "SLB!sc!=!BLAB!"
   set "bs%dp%=!BSYM!"
   for /l %%_ in (1,1,8) do if "!tk!"=="K" if defined DECL_!tv! for /l %%_ in (1,1,8) do if "!tk!"=="K" if defined DECL_!tv! (
     if "!tk!!tv!"=="Kconst" (call :constdecl) else if "!tk!!tv!"=="Ktype" (call :typedecl) else if "!tk!!tv!"=="Kvar" (call :vardecl) else if "!tk!!tv!"=="Kprocedure" (call :procdecl) else if "!tk!!tv!"=="Kfunction" (call :procdecl) else if "!tk!!tv!"=="Klabel" (
-      for /l %%_ in (1,1,64) do if not "!tk!!tv!"=="O;" %ADV%
+      for /l %%_ in (1,1,64) do if not "!tk!!tv!"=="O;" (
+        if "!tk!"=="N" set "LBL_!sc!_!tv!=1"
+        %ADV%
+      )
       %ADV%
     )
   )
@@ -515,6 +519,7 @@ rem ===========================================================================
     ) else if "!ct!"=="B" (
       for %%C in (!cs!) do (
         if "!ck!!cv!"=="Kbegin" set /a CSD%%C+=1
+        if "!ck!!cv!"=="Kgoto" set "NLG=1"
         if "!ck!!cv!"=="Kcase" set /a CSD%%C+=1
         if "!ck!!cv!"=="Kend" (
           set /a CSD%%C-=1
@@ -1720,12 +1725,40 @@ set /a dp+=1
   if "!tk!"=="K" (
     if "!tv!"=="begin" (call :compound) else if "!tv!"=="if" (call :s_if) else if "!tv!"=="while" (call :s_while) else if "!tv!"=="repeat" (call :s_repeat) else if "!tv!"=="for" (call :s_for) else if "!tv!"=="case" (call :s_case) else if "!tv!"=="with" (call :s_with) else if "!tv!"=="goto" (
       %ADV%
-      echo(goto :L!LBP!_!tv!
-      %ADV%
+      call :s_goto
     ) else echo(rem.
   ) else if "!tk!"=="I" (call :s_ident) else echo(rem.
   set "tmpn=!sv%dp%!"
   set /a dp-=1
+  exit /b 0
+)
+
+rem s_goto: goto to a label of this routine, or to one of an outer routine
+rem (non-local: set @GT and return; call sites pass it up to the owner).
+:s_goto
+(
+  set "go_="
+  set "gs_=!sc!"
+  for /l %%_ in (1,1,32) do if not defined go_ if not "!gs_!"=="0" (
+    if defined LBL_!gs_!_!tv! (set "go_=!gs_!") else for %%S in (!gs_!) do set "gs_=!SCP%%S!"
+  )
+  if not defined go_ set "go_=!sc!"
+  if "!go_!"=="!sc!" (echo(goto :L!LBP!_!tv!) else (
+    for %%S in (!go_!) do (
+      set "NLT_%%S=!NLT_%%S! !tv!"
+      echo(set "@GT=!SLB%%S!_!tv!"
+    )
+    echo(exit /b 0
+  )
+  %ADV%
+  exit /b 0
+)
+
+rem gtcheck: after a call, pass a pending non-local goto up or take it here
+:gtcheck
+(
+  for %%L in (!NLT_%sc%!) do echo(if "!@B!@GT!@B!"=="!LBP!_%%L" (set "@GT=" !@A! goto :L!LBP!_%%L!@R!
+  echo(if defined @GT exit /b 0
   exit /b 0
 )
 
@@ -3383,7 +3416,10 @@ set /a dp+=1
     echo(set "!CP!$c=!vsn!"
     echo(set /a SP=!CFR!+1!cl%dp%! !@A! set "!VPC!=!cve%dp%!"
     call :vseg !vsn!
-  ) else for %%F in (!cf%dp%!) do echo(set /a SP=!CFR!+1!cl%dp%! !@A! call :!YX%%F! !@A! set "SP=!CFR!"!cr%dp%!
+  ) else (
+    for %%F in (!cf%dp%!) do echo(set /a SP=!CFR!+1!cl%dp%! !@A! call :!YX%%F! !@A! set "SP=!CFR!"!cr%dp%!
+    if defined NLG call :gtcheck
+  )
   for %%F in (!cf%dp%!) do if not "!YR%%F!"=="0" (
     %TMP%
     echo(set "!tn!=!@B!RV!@B!"
