@@ -1085,6 +1085,10 @@ rem procentry SYM: copy the arguments A1..An into the new frame.
       if "!YK%%P!"=="P" (
         echo(set "!pn!=!@B!A%%I!@B!"
         for %%C in (!pt!) do if "!TOP%%C!"=="1" echo(set "!pn!#n=!@B!A%%In!@B!"
+        for %%C in (!pt!) do if defined TCL%%C (
+          for %%L in (!TCL%%C!) do echo(set "!CP!!YN%%L!=!@B!A%%Il!@B!"
+          for %%H in (!TCH%%C!) do echo(set /a "!CP!!YN%%H!=A%%Il+A%%In-1"
+        )
       ) else (
         for %%C in (!pt!) do set "pc=!TC%%C!"
         set "ecd=!pn!"
@@ -1597,6 +1601,18 @@ set /a dp+=1
           %ADV%
           if "!tk!!tv!"=="Karray" (
             %ADV%
+            set "pcl%dp%="
+            if "!tk!!tv!"=="O[" (
+              %ADV%
+              set "pcl%dp%=!tv!"
+              %ADV%
+              %ADV%
+              set "pch%dp%=!tv!"
+              %ADV%
+              %ADV%
+              call :ptype
+              %ADV%
+            )
             %ADV%
             call :ptype
             set /a nty+=1
@@ -1609,6 +1625,14 @@ set /a dp+=1
             set "TEL!nty!=!rt!"
             set "rt=!nty!"
             set "pm%dp%=P"
+            if defined pcl%dp% (
+              set "TCV!nty!=1"
+              set "pct%dp%=!nty!"
+              call :newsym !pcl%dp%! V 1
+              set "TCL!nty!=!ns!"
+              call :newsym !pch%dp%! V 1
+              set "TCH!nty!=!ns!"
+            )
           ) else call :ptype
         ) else set "rt=4"
         for %%V in (!pnl%dp%!) do (
@@ -3160,7 +3184,16 @@ set /a dp+=1
           call :expr
           %POP%
           for %%C in (!dt%dp%!) do set "dlo%dp%=!TLO%%C!"
-          if "!xq!"=="c" (
+          set "dcv%dp%="
+          for %%C in (!dt%dp%!) do if defined TCL%%C for %%L in (!TCL%%C!) do (
+            set "pl=!YL%%L!"
+            %PFX%
+            set "dcv%dp%=!px!!YN%%L!"
+          )
+          if defined dcv%dp% (
+            set "xv=(!xv!-!dcv%dp%!)"
+            set "xq=e"
+          ) else           if "!xq!"=="c" (
             set /a "xv=!xv!-!dlo%dp%!"
           ) else if not "!dlo%dp%!"=="0" (
             set "xv=(!xv!-!dlo%dp%!)"
@@ -3445,6 +3478,8 @@ set /a dp+=1
             set /a "cz=THI%%D-TLO%%D+1"
           )
           if "!cy!"=="1" (set "cx%dp%=!@B!!dn!#n!@B!") else set "cx%dp%=!cz!"
+          set "cw%dp%=0"
+          for %%D in (!dt!) do if not "!TDY%%D!"=="1" set "cw%dp%=!TLO%%D!"
         )
       ) else (
         call :expr
@@ -3467,6 +3502,7 @@ set /a dp+=1
       )
       set "cl%dp%=!cl%dp%!!@A! set "A%%I=!ca%dp%!""
       if defined cx%dp% set "cl%dp%=!cl%dp%!!@A! set "A%%In=!cx%dp%!""
+      if defined cx%dp% set "cl%dp%=!cl%dp%!!@A! set "A%%Il=!cw%dp%!""
       if "!tk!!tv!"=="O," %ADV%
     )
     if not "!tk!!tv!"=="O)" call :err "')' expected after arguments"
@@ -3558,6 +3594,7 @@ rem ===========================================================================
     call :desig
     echo(set /a "@HP+=1"
     if "!dd!"=="0" (echo(set "!dn!=!@B!@HP!@B!") else echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do set "!@P!!@P!#=!@B!@HP!@B!"
+    for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="O)" %ADV%
     %ADV%
   ) else if /i "!bn!"=="dispose" (
     for /l %%_ in (1,1,64) do if not "!tk!!tv!"=="O)" %ADV%
@@ -3611,7 +3648,7 @@ rem ===========================================================================
     %ADV%
   ) else if /i "!bn!"=="lowvideo" (
     %ADV%
-  ) else if /i "!bn!"=="get" (call :b_getput get) else if /i "!bn!"=="put" (call :b_getput put) else if /i "!bn!"=="page" (call :b_getput page) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
+  ) else if /i "!bn!"=="pack" (call :b_pack 0) else if /i "!bn!"=="unpack" (call :b_pack 1) else if /i "!bn!"=="get" (call :b_getput get) else if /i "!bn!"=="put" (call :b_getput put) else if /i "!bn!"=="page" (call :b_getput page) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
     %ADV%
     %ADV%
     call :desig
@@ -3990,6 +4027,52 @@ rem The file: fbn (name), fbd (dynamic), fbs (I = standard input).
     echo(set "@IN=!@B!@CI!@B!"
     echo(set "@INL=!@B!@CL!@B!"
   )
+  exit /b 0
+)
+
+rem b_pack 0|1: pack(a, i, z) copies a[i..] into z; unpack(z, a, i) copies z into a[i..]
+:b_pack
+set /a dp+=1
+(
+  %ADV%
+  %ADV%
+  call :desig
+  if "!dd!"=="0" (set "pa%dp%=!dn!") else set "pa%dp%=!@B!!dn!!@B!"
+  set "pt%dp%=!dt!"
+  %ADV%
+  if "%1"=="0" (
+    call :expr
+    %POP%
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+    set "pi%dp%=!xv!"
+    %ADV%
+    call :desig
+    if "!dd!"=="0" (set "pz%dp%=!dn!") else set "pz%dp%=!@B!!dn!!@B!"
+    set "py%dp%=!dt!"
+    set "pu%dp%=!pa%dp%!"
+    set "pv%dp%=!pt%dp%!"
+  ) else (
+    set "pz%dp%=!pa%dp%!"
+    set "py%dp%=!pt%dp%!"
+    call :desig
+    if "!dd!"=="0" (set "pu%dp%=!dn!") else set "pu%dp%=!@B!!dn!!@B!"
+    set "pv%dp%=!dt!"
+    %ADV%
+    call :expr
+    %POP%
+    if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+    set "pi%dp%=!xv!"
+  )
+  %ADV%
+  for %%Z in (!py%dp%!) do set /a "pn%dp%=THI%%Z-TLO%%Z"
+  for %%U in (!pv%dp%!) do set "pl%dp%=!TLO%%U!"
+  echo(set /a "@pi=!pi%dp%!-!pl%dp%!"
+  if "%1"=="0" (
+    echo(for /f "tokens=1,2" !@P!!@P!u in ("!pu%dp%! !pz%dp%!"^) do for /l !@P!!@P!y in (0,1,!pn%dp%!^) do (set /a "@pk=@pi+!@P!!@P!y" !@A! for !@P!!@P!x in (!@B!@pk!@B!^) do set "!@P!!@P!v_!@P!!@P!y=!@B!!@P!!@P!u_!@P!!@P!x!@B!"!@R!
+  ) else (
+    echo(for /f "tokens=1,2" !@P!!@P!u in ("!pu%dp%! !pz%dp%!"^) do for /l !@P!!@P!y in (0,1,!pn%dp%!^) do (set /a "@pk=@pi+!@P!!@P!y" !@A! for !@P!!@P!x in (!@B!@pk!@B!^) do set "!@P!!@P!u_!@P!!@P!x=!@B!!@P!!@P!v_!@P!!@P!y!@B!"!@R!
+  )
+  set /a dp-=1
   exit /b 0
 )
 
