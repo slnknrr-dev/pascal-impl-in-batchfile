@@ -1579,6 +1579,7 @@ set /a dp+=1
     if "!tk!!tv!"=="O(" (
       %ADV%
       for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
+        if "!tk!!tv!"=="Kprocedure" (call :procparam !pf%dp%!) else if "!tk!!tv!"=="Kfunction" (call :procparam !pf%dp%!) else (
         set "pm%dp%=V"
         if "!tk!!tv!"=="Kvar" (
           set "pm%dp%=P"
@@ -1617,6 +1618,7 @@ set /a dp+=1
             set /a "pi%dp%=YA%%F"
             set "YA%%F_!pi%dp%!=!ns!"
           )
+        )
         )
         if "!tk!!tv!"=="O;" %ADV%
       )
@@ -1667,6 +1669,64 @@ set /a dp+=1
     if not "!tk!!tv!"=="O;" call :err "';' expected after procedure body"
     %ADV%
   )
+  set /a dp-=1
+  exit /b 0
+)
+
+rem procparam OWNER: a procedural/functional parameter "procedure f(...)" or
+rem "function f(...): T". The parameter (kind Q) holds the label of the routine.
+:procparam
+set /a dp+=1
+(
+  set "qk%dp%=!tv!"
+  %ADV%
+  call :newsym !tv! Q 0
+  set "qs%dp%=!ns!"
+  for %%F in (%1) do (
+    set /a YA%%F+=1
+    set /a "qi%dp%=YA%%F"
+    set "YA%%F_!qi%dp%!=!ns!"
+  )
+  set "YA!ns!=0"
+  %ADV%
+  set "qo%dp%=!sc!"
+  set /a nsc+=1
+  set "sc=!nsc!"
+  set "SCP!nsc!=!qo%dp%!"
+  if "!tk!!tv!"=="O(" (
+    %ADV%
+    for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
+      set "qm%dp%=V"
+      if "!tk!!tv!"=="Kvar" (
+        set "qm%dp%=P"
+        %ADV%
+      ) else if "!tk!!tv!"=="Kconst" %ADV%
+      set "qn%dp%="
+      for /l %%_ in (1,1,8) do if "!tk!"=="I" for /l %%_ in (1,1,8) do if "!tk!"=="I" (
+        set "qn%dp%=!qn%dp%! !tv!"
+        %ADV%
+        if "!tk!!tv!"=="O," %ADV%
+      )
+      %ADV%
+      call :ptype
+      for %%V in (!qn%dp%!) do (
+        call :newsym %%V !qm%dp%! !rt!
+        for %%Q in (!qs%dp%!) do (
+          set /a YA%%Q+=1
+          set /a "qj%dp%=YA%%Q"
+          set "YA%%Q_!qj%dp%!=!ns!"
+        )
+      )
+      if "!tk!!tv!"=="O;" %ADV%
+    )
+    %ADV%
+  )
+  if "!qk%dp%!"=="function" (
+    %ADV%
+    call :ptype
+    set "YR!qs%dp%!=!rt!"
+  )
+  set "sc=!qo%dp%!"
   set /a dp-=1
   exit /b 0
 )
@@ -2024,6 +2084,7 @@ set /a dp+=1
   set "if%dp%=!fs!"
   set "im%dp%=A"
   if not defined wf if not defined fs set "im%dp%=B"
+  if "!ik%dp%!"=="Q" set "ik%dp%=F"
   if "!ik%dp%!"=="F" (
     set "iq%dp%=!tp!"
     set /a iq%dp%+=1
@@ -3018,6 +3079,8 @@ set /a dp+=1
     %ADV%
   ) else if "!ik%dp%!"=="F" (
     call :callsub !if%dp%!
+  ) else if "!ik%dp%!"=="Q" (
+    call :callsub !if%dp%!
   ) else if "!ik%dp%!"=="T" (
     for %%S in (!fs!) do set "ct%dp%=!YT%%S!"
     %ADV%
@@ -3364,7 +3427,16 @@ set /a dp+=1
         set "ct%dp%=!YT%%P!"
       )
       set "cx%dp%="
-      if "!cm%dp%!"=="P" (
+      if "!cm%dp%!"=="Q" (
+        set "lkn=!tv!" & %LOOKUP%
+        if not defined fs call :err "routine name expected for a procedural parameter"
+        for %%S in (!fs!) do if "!YK%%S!"=="Q" (
+          set "pl=!YL%%S!"
+          %PFX%
+          set "ca%dp%=!@B!!px!!YN%%S!!@B!"
+        ) else set "ca%dp%=!YX%%S!"
+        %ADV%
+      ) else       if "!cm%dp%!"=="P" (
         call :desig
         if "!dd!"=="0" (set "ca%dp%=!dn!") else set "ca%dp%=!@B!!dn!!@B!"
         for %%C in (!ct%dp%!) do if "!TOP%%C!"=="1" (
@@ -3417,7 +3489,15 @@ set /a dp+=1
     echo(set /a SP=!CFR!+1!cl%dp%! !@A! set "!VPC!=!cve%dp%!"
     call :vseg !vsn!
   ) else (
-    for %%F in (!cf%dp%!) do echo(set /a SP=!CFR!+1!cl%dp%! !@A! call :!YX%%F! !@A! set "SP=!CFR!"!cr%dp%!
+    for %%F in (!cf%dp%!) do (
+      set "cxl=!YX%%F!"
+      if "!YK%%F!"=="Q" (
+        set "pl=!YL%%F!"
+        %PFX%
+        set "cxl=!@B!!px!!YN%%F!!@B!"
+      )
+    )
+    echo(set /a SP=!CFR!+1!cl%dp%! !@A! call :!cxl! !@A! set "SP=!CFR!"!cr%dp%!
     if defined NLG call :gtcheck
   )
   for %%F in (!cf%dp%!) do if not "!YR%%F!"=="0" (
