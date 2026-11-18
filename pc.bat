@@ -1468,15 +1468,18 @@ set /a dp+=1
   ) else if "!tk!!tv!"=="Kfile" (
     %ADV%
     set "rt=8"
+    set "fut_=1"
     if "!tk!!tv!"=="Kof" (
       %ADV%
       call :ptype
+      set "fut_="
     )
     set /a nty+=1
     set "TT!nty!=FILE"
     set "TC!nty!=F"
     set "TFB!nty!=1"
     set "TEL!nty!=!rt!"
+    if defined fut_ set "TUT!nty!=1"
     set "rt=!nty!"
   ) else call :subrange
   set "rt%dp%=!rt!"
@@ -3727,7 +3730,7 @@ rem ===========================================================================
     %ADV%
   ) else if /i "!bn!"=="lowvideo" (
     %ADV%
-  ) else if /i "!bn!"=="pack" (call :b_pack 0) else if /i "!bn!"=="unpack" (call :b_pack 1) else if /i "!bn!"=="get" (call :b_getput get) else if /i "!bn!"=="put" (call :b_getput put) else if /i "!bn!"=="page" (call :b_getput page) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
+  ) else if /i "!bn!"=="blockread" (call :b_block R) else if /i "!bn!"=="blockwrite" (call :b_block W) else if /i "!bn!"=="pack" (call :b_pack 0) else if /i "!bn!"=="unpack" (call :b_pack 1) else if /i "!bn!"=="get" (call :b_getput get) else if /i "!bn!"=="put" (call :b_getput put) else if /i "!bn!"=="page" (call :b_getput page) else if /i "!bn!"=="assign" (call :b_file assign) else if /i "!bn!"=="reset" (call :b_file reset) else if /i "!bn!"=="rewrite" (call :b_file rewrite) else if /i "!bn!"=="append" (call :b_file append) else if /i "!bn!"=="close" (call :b_file close) else if /i "!bn!"=="erase" (call :b_file erase) else if /i "!bn!"=="flush" (call :b_file flush) else if /i "!bn!"=="seek" (call :b_file seek) else if /i "!bn!"=="setlength" (
     %ADV%
     %ADV%
     call :desig
@@ -4110,6 +4113,54 @@ rem The file: fbn (name), fbd (dynamic), fbs (I = standard input).
   exit /b 0
 )
 
+rem b_block R|W: blockread/blockwrite(f, buf, count[, result]) on untyped files;
+rem buf is an array of one-byte elements (byte, char, boolean)
+:b_block
+set /a dp+=1
+(
+  set "USE_BFILE=1"
+  %ADV%
+  %ADV%
+  call :desig
+  call :fsel
+  set "kf%dp%=!fsx!"
+  %ADV%
+  call :desig
+  if "!dd!"=="0" (set "kb%dp%=!dn!") else set "kb%dp%=!@B!!dn!!@B!"
+  %ADV%
+  call :expr
+  %POP%
+  if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+  if "!xq!"=="c" (set "kc%dp%=!xv!") else set "kc%dp%=!xn!"
+  echo(!kf%dp%!
+  echo(set /a "@bk=!kc%dp%!"
+  if "%1"=="R" (
+    echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "@bo=!@P!!@P!f#p*!@P!!@P!f#z, @br=(!@P!!@P!f#n-@bo)/!@P!!@P!f#z"
+    echo(if !@B!@br!@B! GTR !@B!@bk!@B! set "@br=!@B!@bk!@B!"
+    echo(if !@B!@br!@B! LSS 0 set "@br=0"
+  ) else (
+    echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "@bo=!@P!!@P!f#p*!@P!!@P!f#z, @br=@bk"
+  )
+  echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "@bn=@br*!@P!!@P!f#z-1"
+  if "%1"=="R" (
+    echo(for /f "tokens=1,2" !@P!!@P!u in ("!@B!@F!@B! !kb%dp%!"^) do for /l !@P!!@P!y in (0,1,!@B!@bn!@B!^) do (set /a "@bx=@bo+!@P!!@P!y" !@A! for !@P!!@P!x in (!@B!@bx!@B!^) do set /a "!@P!!@P!v_!@P!!@P!y=!@P!!@P!u_!@P!!@P!x"!@R!
+    echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "!@P!!@P!f#p+=@br"
+  ) else (
+    echo(for /f "tokens=1,2" !@P!!@P!u in ("!@B!@F!@B! !kb%dp%!"^) do for /l !@P!!@P!y in (0,1,!@B!@bn!@B!^) do (set /a "@bx=@bo+!@P!!@P!y" !@A! for !@P!!@P!x in (!@B!@bx!@B!^) do set /a "!@P!!@P!u_!@P!!@P!x=!@P!!@P!v_!@P!!@P!y"!@R!
+    echo(for !@P!!@P!f in (!@B!@F!@B!^) do (set /a "!@P!!@P!f#p+=@br, @bx=@bo+@bn+1" !@A! set "!@P!!@P!f#w=1" !@A! if !@B!@bx!@B! GTR !@B!!@P!!@P!f#n!@B! set "!@P!!@P!f#n=!@B!@bx!@B!"!@R!
+  )
+  if "!tk!!tv!"=="O," (
+    %ADV%
+    call :desig
+    set "xv=@br" & set "xt=1" & set "xq=s" & set "xn=@br"
+    %PUSH%
+    call :assign
+  )
+  %ADV%
+  set /a dp-=1
+  exit /b 0
+)
+
 rem b_pack 0|1: pack(a, i, z) copies a[i..] into z; unpack(z, a, i) copies z into a[i..]
 :b_pack
 set /a dp+=1
@@ -4209,6 +4260,17 @@ set /a dp+=1
   ) else if defined fb%dp% (
     if /i "!bf%dp%!"=="reset" echo(call :@breset
     if /i "!bf%dp%!"=="rewrite" echo(call :@brewrite
+    set "fz%dp%=1"
+    for %%C in (!dt!) do if defined TUT%%C set "fz%dp%=128"
+    for %%W in (reset rewrite) do if /i "!bf%dp%!"=="%%W" (
+      if "!tk!!tv!"=="O," (
+        %ADV%
+        call :expr
+        %POP%
+        set "fz%dp%=!xv!"
+      )
+      echo(for !@P!!@P!f in (!@B!@F!@B!^) do set /a "!@P!!@P!f#z=!fz%dp%!"
+    )
     if /i "!bf%dp%!"=="close" echo(call :@bclose
     if /i "!bf%dp%!"=="erase" echo(call :@ferase
     if /i "!bf%dp%!"=="seek" (
@@ -4253,6 +4315,7 @@ set /a dp+=1
         call :tsize !TEL%%C!
         set "by%dp%=!tsz!"
       )
+      for %%C in (!dt!) do if defined TUT%%C set "by%dp%=!@P!!@P!f#z"
     ) else (
       %ADV%
     )
@@ -4851,6 +4914,27 @@ set /a dp+=1
   ) else if /i "!fn%dp%!"=="maxlongint" (
     set "xv=2147483647" & set "xt=1" & set "xq=c" & set "xn=" & set "fh%dp%=1"
     %PUSH%
+  )
+  if "!fh%dp%!"=="0" if /i "!fn%dp%!"=="sizeof" (
+    %ADV%
+    set "lkn=!tv!" & %LOOKUP%
+    set "sz_="
+    if defined fs for %%S in (!fs!) do set "sz_=!YT%%S!"
+    for %%W in (integer longint cardinal) do if /i "!tv!"=="%%W" set "sz_=1"
+    if /i "!tv!"=="char" set "sz_=3"
+    if /i "!tv!"=="boolean" set "sz_=2"
+    if /i "!tv!"=="byte" set "sz_=8"
+    if /i "!tv!"=="word" set "sz_=9"
+    if /i "!tv!"=="real" set "sz_=5"
+    if /i "!tv!"=="string" set "sz_=4"
+    if not defined sz_ call :err "type or variable expected in sizeof"
+    call :tsize !sz_!
+    %ADV%
+    if not "!tk!!tv!"=="O)" call :err "')' expected"
+    %ADV%
+    set "xv=!tsz!" & set "xt=1" & set "xq=c" & set "xn="
+    %PUSH%
+    set "fh%dp%=1"
   )
   if "!fh%dp%!"=="0" for %%W in (eof eoln filesize filepos) do if /i "!fn%dp%!"=="%%W" (
     call :b_eof %%W
