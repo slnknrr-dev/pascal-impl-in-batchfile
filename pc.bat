@@ -58,6 +58,10 @@ if defined USE_BFILE (
 ) >> "!PC_OUT!"
 if defined USE_SEOF call :copylib SEOF >> "!PC_OUT!"
 if defined USE_CRT call :copylib CRT >> "!PC_OUT!"
+if defined USE_RCHK (
+  call :copylib RCHK
+  set "USE_HALT=1"
+) >> "!PC_OUT!"
 if defined USE_HALT call :copylib HALT >> "!PC_OUT!"
 call :ctlemit >> "!PC_OUT!"
 type "!KF!" >> "!PC_OUT!"
@@ -246,7 +250,16 @@ for /l %%N in (1,1,!NL!) do (
       )
       if !cz!==0 if !st!==1 (
         set cz=1
-        if "!c!"=="}" set st=0
+        if "!c!"=="}" (
+          set st=0
+          if /i "!dtx!"=="$R+" set "DIRR=1"
+          if /i "!dtx!"=="$R-" set "DIRR="
+          if /i "!dtx:~0,6!"=="$mode " (
+            set "DIRT="
+            if /i "!dtx:~6!"=="tp" set "DIRT=1"
+            if /i "!dtx:~6!"=="turbo" set "DIRT=1"
+          )
+        ) else set "dtx=!dtx!!c!"
       )
       if !cz!==0 if !st!==2 (
         set cz=1
@@ -263,7 +276,10 @@ for /l %%N in (1,1,!NL!) do (
         ) else if "!c!"=="'" (
           set st=5
           set "tok="
-        ) else if "!c!"=="{" (set st=1) else if "!c2!"=="(*" (
+        ) else if "!c!"=="{" (
+          set st=1
+          set "dtx="
+        ) else if "!c2!"=="(*" (
           set st=2
           set skip=1
         ) else if "!c2!"=="//" (set skip=99999) else if "!c!"=="#" (
@@ -314,7 +330,7 @@ rem Inside pc.bat the special characters of generated code come from variables:
 rem   @B=!  @P=%  @Q="  @A=&  @R=)  @L=<  @G=>  @V=|  @C=^
 rem ===========================================================================
 :compile
-set /a tp=0, dp=0, xsp=0, osp=0, nk=0, nsym=0, nty=11, nsc=1, sc=1, lev=0, tmpn=0, nproc=0, nws=0, JF=0
+set /a tp=0, dp=0, xsp=0, osp=0, nk=0, nsym=0, nty=12, nsc=1, sc=1, lev=0, tmpn=0, nproc=0, nws=0, JF=0
 set "SCP1=0"
 set "CP=G_"
 set "CFR=!@P!SP!@P!"
@@ -348,6 +364,14 @@ set "TLO11=-32768"
 set "THI11=32767"
 for %%T in ("1=4" "2=1" "3=1" "4=256" "5=16" "8=1" "9=2" "10=1" "11=2") do for /f "tokens=1,2 delims==" %%a in (%%T) do set "TSZ%%a=%%b"
 set "TSG10=1"
+set "TT12=INT"
+set "TC12=O"
+set "TO12=I"
+set "TLO12=-32768"
+set "THI12=32767"
+set "TSZ12=2"
+set "TSG12=1"
+set "TW12=1"
 set "TSG11=1"
 set "TT7=SET"
 set "TC7=T"
@@ -1347,6 +1371,7 @@ set /a dp+=1
     )
     if not defined rt (
       for %%W in (integer longint cardinal int64 qword longword) do if /i "!tv!"=="%%W" set rt=1
+      if /i "!tv!"=="integer" if defined DIRT set rt=12
       if /i "!tv!"=="byte" set rt=8
       if /i "!tv!"=="word" set rt=9
       if /i "!tv!"=="shortint" set rt=10
@@ -3269,6 +3294,7 @@ set /a dp+=1
             set "xv=(!xv!-!dlo%dp%!)"
             set "xq=e"
           )
+          if defined DIRR call :rangechk !dt%dp%!
           if "!dd%dp%!!xq!"=="0c" (set "dn%dp%=!dn%dp%!_!xv!") else (
             if not "!xq!"=="c" if not "!xq!"=="s" call :mat
             set "dix=!@B!!xn!!@B!"
@@ -3326,6 +3352,25 @@ set /a dp+=1
   set "dn=!dn%dp%!"
   set "dd=!dd%dp%!"
   set /a dp-=1
+  exit /b 0
+)
+
+rem rangechk ARRAYTYPE: {$R+} check of the popped index offset x* (0..hi-lo)
+:rangechk
+(
+  set "dhm="
+  if not "!TDY%1!"=="1" set /a "dhm=THI%1-TLO%1"
+  if defined dhm (
+    if "!xq!"=="c" (
+      if !xv! LSS 0 call :err "array index out of range"
+      if !xv! GTR !dhm! call :err "array index out of range"
+    ) else (
+      if not "!xq!"=="s" call :mat
+      set "USE_RCHK=1"
+      echo(if !@B!!xn!!@B! LSS 0 call :@rerr
+      echo(if !@B!!xn!!@B! GTR !dhm! call :@rerr
+    )
+  )
   exit /b 0
 )
 
@@ -3463,7 +3508,15 @@ rem assign: designator (d*) := value on the operand stack
     ) else (
       if "!dd!"=="0" (echo(set /a "!dn!=!xv!") else echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do set /a "!@P!!@P!#=!xv!"
     )
+    for %%C in (!dt!) do if defined TW%%C call :wrap16
   )
+  exit /b 0
+)
+
+rem wrap16: 16-bit wrap-around of the designator d* (Turbo Pascal integer)
+:wrap16
+(
+  if "!dd!"=="0" (echo(set /a "!dn!=((!dn!+32768)!@A!65535)-32768") else echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do set /a "!@P!!@P!#=((!@P!!@P!#+32768)!@A!65535)-32768"
   exit /b 0
 )
 
@@ -3679,7 +3732,18 @@ rem ===========================================================================
     for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="O)" %ADV%
     %ADV%
   ) else if /i "!bn!"=="dispose" (
-    for /l %%_ in (1,1,64) do if not "!tk!!tv!"=="O)" %ADV%
+    %ADV%
+    %ADV%
+    call :desig
+    for %%C in (!dt!) do set "dz_=!TPN%%C!"
+    set "lkn=!dz_!" & %LOOKUP%
+    set "dzl="
+    if defined fs for %%S in (!fs!) do for %%T in (!YT%%S!) do for %%F in (!TFL%%T!) do set "dzl=!dzl! !@A! set "H!@P!!@P!#_%%F=""
+    if defined dzl if "!dd!"=="0" (
+      set "dzn=!@B!!dn!!@B!"
+      echo(for !@P!!@P!# in (!dzn!^) do (set "@_=."!dzl!!@R!
+    )
+    for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="O)" %ADV%
     %ADV%
   ) else if /i "!bn!"=="randomize" (
     %ADV%
@@ -4020,6 +4084,7 @@ set /a dp+=1
   call :desig
   set "id%dp%=!dn!"
   set "idd%dp%=!dd!"
+  set "it%dp%=!dt!"
   set "nv%dp%=1"
   if "!tk!!tv!"=="O," (
     %ADV%
@@ -4029,6 +4094,11 @@ set /a dp+=1
   )
   %ADV%
   if "!idd%dp%!"=="0" (echo(set /a "!id%dp%!!io%dp%!=!nv%dp%!") else echo(for !@P!!@P!# in (!@B!!id%dp%!!@B!^) do set /a "!@P!!@P!#!io%dp%!=!nv%dp%!"
+  for %%C in (!it%dp%!) do if defined TW%%C (
+    set "dn=!id%dp%!"
+    set "dd=!idd%dp%!"
+    call :wrap16
+  )
   set /a dp-=1
   exit /b 0
 )
@@ -4906,7 +4976,9 @@ set /a dp+=1
     set "xv=0" & set "xt=2" & set "xq=c" & set "xn=" & set "fh%dp%=1"
     %PUSH%
   ) else if /i "!fn%dp%!"=="maxint" (
-    set "xv=2147483647" & set "xt=1" & set "xq=c" & set "xn=" & set "fh%dp%=1"
+    set "xv=2147483647"
+    if defined DIRT set "xv=32767"
+    set "xt=1" & set "xq=c" & set "xn=" & set "fh%dp%=1"
     %PUSH%
   ) else if /i "!fn%dp%!"=="pi" (
     set "xv=31415927:-7" & set "xt=5" & set "xq=c" & set "xn=" & set "fh%dp%=1"
@@ -5341,7 +5413,10 @@ rem ===========================================================================
 ::#SCMP: set "@sc=0"
 ::#SCMP: set "@sa=.!@sa!"
 ::#SCMP: set "@sb=.!@sb!"
-::#SCMP: for /l %%_ in (1,1,256) do if !@sc!==0 if not "!@sa:~%%_,1!"=="!@sb:~%%_,1!" (
+::#SCMP: set "@t=#!@sa!"
+::#SCMP: set "@n=0"
+::#SCMP: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@t:~%%#,1!"=="" (set /a "@n+=%%#" & set "@t=!@t:~%%#!")
+::#SCMP: for /l %%_ in (1,1,!@n!) do if !@sc!==0 if not "!@sa:~%%_,1!"=="!@sb:~%%_,1!" (
 ::#SCMP: set "@ch=!@sa:~%%_,1!"
 ::#SCMP: call :@rddc
 ::#SCMP: set "@sx=!@rd!"
@@ -5364,6 +5439,12 @@ rem ===========================================================================
 ::#PAD: if !@n! LSS !@wn! (set /a "@k=@wn-@n" & for %%# in (!@k!) do set "@w=!@t:~0,%%#!!@w!")
 ::#PAD: exit /b 0
 ::#PAD: )
+::#RCHK: :@rerr
+::#RCHK: (
+::#RCHK: if defined OUT echo(!OUT!
+::#RCHK: >&2 echo Runtime error 201: range check error
+::#RCHK: call :@halt 2>nul
+::#RCHK: )
 ::#HALT: :@halt
 ::#HALT: ()
 ::#REAL: :@rnorm
@@ -5434,7 +5515,7 @@ rem ===========================================================================
 ::#REAL: for /f "tokens=1,2 delims=:" %%a in ("!@rb!") do set /a "@xb=%%a, @xq=%%b"
 ::#REAL: if !@xb!==0 (
 ::#REAL: if defined OUT echo(!OUT!
-::#REAL: echo Runtime error 200: division by zero 1>&2
+::#REAL: >&2 echo Runtime error 200: division by zero
 ::#REAL: call :@halt 2>nul
 ::#REAL: )
 ::#REAL: set "@rr=0:0"
@@ -5625,7 +5706,7 @@ rem ===========================================================================
 ::#FILE: set "%%f#l="
 ::#FILE: if not exist "!@fn!" (
 ::#FILE: if defined OUT echo(!OUT!
-::#FILE: echo Runtime error 2: file not found: !@fn! 1>&2
+::#FILE: >&2 echo Runtime error 2: file not found: !@fn!
 ::#FILE: call :@halt 2>nul
 ::#FILE: )
 ::#FILE: for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!@fn!"') do set "%%f#n=%%c"
@@ -5768,7 +5849,7 @@ rem ===========================================================================
 ::#MATH: for /f "tokens=1,2 delims=:" %%a in ("!@ra!") do set /a "@xa=%%a, @xp=%%b"
 ::#MATH: if !@xa! LEQ 0 (
 ::#MATH: if defined OUT echo(!OUT!
-::#MATH: echo Runtime error 207: invalid floating point operation 1>&2
+::#MATH: >&2 echo Runtime error 207: invalid floating point operation
 ::#MATH: call :@halt 2>nul
 ::#MATH: )
 ::#MATH: set /a "@yk=@xp+7"
@@ -5927,7 +6008,7 @@ rem ===========================================================================
 ::#BFILE: set "%%f#w="
 ::#BFILE: if not exist "!@fn!" (
 ::#BFILE: if defined OUT echo(!OUT!
-::#BFILE: echo Runtime error 2: file not found: !@fn! 1>&2
+::#BFILE: >&2 echo Runtime error 2: file not found: !@fn!
 ::#BFILE: call :@halt 2>nul
 ::#BFILE: )
 ::#BFILE: for %%s in ("!@fn!") do set "@bsz=%%~zs"
