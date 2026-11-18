@@ -59,6 +59,7 @@ if defined USE_BFILE (
 if defined USE_SEOF call :copylib SEOF >> "!PC_OUT!"
 if defined USE_CRT call :copylib CRT >> "!PC_OUT!"
 if defined USE_HALT call :copylib HALT >> "!PC_OUT!"
+call :ctlemit >> "!PC_OUT!"
 type "!KF!" >> "!PC_OUT!"
 del "!KF!" 2>nul
 "%PC_FS%" /b /c:"::@C" /c:"::@O" /c:"::@T" "!PC_SELF!" >> "!PC_OUT!"
@@ -361,6 +362,31 @@ set "YSTD!ns!=O"
 call :copylib PRO
 call :program
 exit /b 0
+
+rem ctlemit: the :@ctlinit routine of the generated program (control chars)
+:ctlemit
+(
+  echo(:@ctlinit
+  if defined CTLA for /l %%N in (1,1,31) do set "CTL%%N=1"
+  set "CTL9="
+  set "CTL10="
+  for /l %%N in (1,1,31) do if defined CTL%%N (
+    if "%%N"=="13" (
+      echo(for /f !@P!!@P!a in ('copy /z "!@P!~f0" nul'^) do (set "@C13=.!@P!!@P!a" !@A! set "@O!@P!!@P!a=13"!@R!
+    ) else (
+      set /a "ch1=%%N/16, ch2=%%N%%16"
+      for %%A in (!ch1!) do for %%B in (!ch2!) do (
+        set "hx=0123456789abcdef"
+        set "hxa=!hx:~%%A,1!"
+        set "hxb=!hx:~%%B,1!"
+      )
+      echo(for /f "delims=" !@P!!@P!a in ('!@P!SystemRoot!@P!\System32\forfiles.exe /p "!@P!~dp0." /m "!@P!~nx0" /c "cmd /c echo(0x!hxa!!hxb!"'^) do (set "@C%%N=.!@P!!@P!a" !@A! set "@O!@P!!@P!a=%%N"!@R!
+    )
+  )
+  echo(set "@C10=.!@B!@LF!@B!"
+  echo(exit /b 0
+  exit /b 0
+)
 
 rem copylib NAME: copy the ::#NAME: lines of pc.bat to stdout verbatim.
 :copylib
@@ -1273,7 +1299,24 @@ set /a dp+=1
     if not "!tk!!tv!"=="O:" call :err "':' expected in variable declaration"
     %ADV%
     call :ptype
-    for %%V in (!vnl!) do (
+    set "vab="
+    if /i "!tk!!tv!"=="Iabsolute" (
+      %ADV%
+      if not "!tk!"=="I" call :err "absolute addresses are not available in a batch program"
+      set "lkn=!tv!" & %LOOKUP%
+      if not defined fs call :err "unknown identifier '!tv!'"
+      set "vab=!fs!"
+      %ADV%
+    )
+    if defined vab (
+      for %%V in (!vnl!) do (
+        call :newsym %%V V !rt!
+        for %%A in (!vab!) do (
+          set "YN!ns!=!YN%%A!"
+          set "YL!ns!=!YL%%A!"
+        )
+      )
+    ) else     for %%V in (!vnl!) do (
       call :newsym %%V V !rt!
       set "VL!sc!=!VL%sc%! !ns!"
     )
@@ -1321,6 +1364,12 @@ set /a dp+=1
         call :expr
         %POP%
         %ADV%
+        set /a nty+=1
+        set "TT!nty!=STR"
+        set "TC!nty!=S"
+        set "TSZ!nty!=256"
+        set "TSL!nty!=!xv!"
+        set "rt=!nty!"
       )
     ) else call :subrange
   ) else if "!tk!!tv!"=="Karray" (
@@ -2205,10 +2254,15 @@ rem ifop: the popped operand as an operand of if -> io
 rem chtext: popped char operand -> xv as string text, xt=4
 :chtext
 (
-  if "!xq!"=="c" (set "xv=!@B!@C!xv!:~1!@B!") else (
+  if "!xq!"=="c" (
+    if !xv! LSS 32 set "CTL!xv!=1"
+    set "xv=!@B!@C!xv!:~1!@B!"
+  ) else (
     if not "!xq!"=="c" if not "!xq!"=="s" call :mat
     %TMP%
-    echo(for !@P!!@P!# in (!@B!!xn!!@B!^) do set "!tn!=!@B!@C!@P!!@P!#:~1!@B!"
+    set "CTLA=1"
+    echo(set "!tn!="
+    echo(for !@P!!@P!# in (!@B!!xn!!@B!^) do if defined @C!@P!!@P!# set "!tn!=!@B!@C!@P!!@P!#:~1!@B!"
     set "xv=!@B!!tn!!@B!"
     set "xn=!tn!"
     set "xq=s"
@@ -2931,7 +2985,7 @@ rem ===========================================================================
     set "xn="
     %PUSH%
     %ADV%
-  ) else if "!tk!!tv!"=="O[" (call :setlit) else if "!tk!"=="R" (
+  ) else if "!tk!!tv!"=="O@" (call :err "the address operator @ is not available in a batch program") else if "!tk!!tv!"=="O[" (call :setlit) else if "!tk!"=="R" (
     set "rl=!tv!"
     call :rlit
     set "xv=!rv!"
@@ -2962,6 +3016,19 @@ rem strlit: a run of 'string' and #code tokens
     set "sone=C!tv!"
     if !tv! GEQ 32 if !tv! LEQ 126 for %%# in (!tv!) do set "sl=!sl!!@C%%#:~1!"
     if "!tv!"=="9" set "sl=!sl!!@C9:~1!"
+    set "sct=0"
+    if !tv! GEQ 1 if !tv! LEQ 31 if not "!tv!"=="9" if not "!tv!"=="10" set "sct=1"
+    if "!sct!"=="1" (
+      set "CTL!tv!=1"
+      if defined sl (
+        set /a nk+=1
+        >>"%KF%" echo(::@K!nk!:.!sl!
+        set "sx=!sx!!@B!@K!nk!:~1!@B!"
+      )
+      set "sx=!sx!!@B!@C!tv!:~1!@B!"
+      set "sl="
+      set "slf=1"
+    )
     if "!tv!"=="10" (
       if defined sl (
         set /a nk+=1
@@ -3277,6 +3344,15 @@ rem readdesig: push the value of the designator
   )
   if "!rc!"=="R" set "rc=S"
   if "!rc!"=="T" set "rc=S"
+  if "!dk!"=="c" if "!sbi!"=="0" (
+    if "!sbd!"=="0" (echo(set "@s=!@B!!sbn!!@B!") else echo(for !@P!!@P!# in (!@B!!sbn!!@B!^) do set "@s=!@B!!@P!!@P!#!@B!"
+    call :copylib STRLEN
+    %TMP%
+    echo(set "!tn!=!@B!@n!@B!"
+    set "xv=!tn!" & set "xt=3" & set "xq=s" & set "xn=!tn!"
+    %PUSH%
+    exit /b 0
+  )
   if "!dk!"=="c" (
     %TMP%
     set "ri=!tn!"
@@ -3371,6 +3447,9 @@ rem assign: designator (d*) := value on the operand stack
   ) else if "!ac!"=="S" (
     call :convert !dt!
     if "!dd!"=="0" (echo(set "!dn!=!xv!") else echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do set "!@P!!@P!#=!xv!"
+    for %%C in (!dt!) do if defined TSL%%C (
+      if "!dd!"=="0" (echo(if defined !dn! set "!dn!=!@B!!dn!:~0,!TSL%%C!!@B!") else echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do if defined !@P!!@P!# set "!@P!!@P!#=!@B!!@P!!@P!#:~0,!TSL%%C!!@B!"
+    )
   ) else if "!ac!"=="A" (
     call :copyval
   ) else if "!ac!"=="C" (
@@ -3660,6 +3739,7 @@ rem ===========================================================================
     if "!sd_!"=="0" (echo(set /a "!sn_!#n=!xv!") else echo(for !@P!!@P!# in (!@B!!sn_!!@B!^) do set /a "!@P!!@P!##n=!xv!"
     %ADV%
   ) else if /i "!bn!"=="include" (call :b_incl 0) else if /i "!bn!"=="exclude" (call :b_incl 1) else if /i "!bn!"=="str" (call :b_str) else if /i "!bn!"=="val" (call :b_val) else if /i "!bn!"=="delete" (call :b_delete) else if /i "!bn!"=="insert" (call :b_insert) else (
+    for %%W in (inline intr msdos port mem) do if /i "!bn!"=="%%W" call :err "'%%W' is not available in a batch program"
     call :err "unknown identifier '!bn!'"
   )
   exit /b 0
@@ -4413,6 +4493,9 @@ set /a dp+=1
   %ADV%
   call :expr
   %POP%
+  set "sr%dp%=0"
+  for %%C in (!xt!) do if "!TC%%C!"=="R" set "sr%dp%=1"
+  if "!sr%dp%!"=="1" (call :wreal) else (
   if not "!xq!"=="c" if not "!xq!"=="s" call :mat
   if "!xq!"=="c" (set "sv%dp%=!xv!") else set "sv%dp%=!@B!!xn!!@B!"
   echo(set "@w=!sv%dp%!"
@@ -4424,6 +4507,7 @@ set /a dp+=1
     set "USE_PAD=1"
     echo(set /a "@wn=!xv!"
     echo(call :@pad
+  )
   )
   %ADV%
   call :desig
@@ -4453,6 +4537,14 @@ set /a dp+=1
   set "xt=1"
   set "xq=e"
   set "xn="
+  for %%C in (!dt!) do if "!TC%%C!"=="R" (
+    set "USE_REAL=1"
+    echo(call :@rparse
+    set "xv=!@B!@rr!@B!"
+    set "xt=5"
+    set "xq=s"
+    set "xn=@rr"
+  )
   %PUSH%
   call :assign
   if "!tk!!tv!"=="O," (
@@ -4781,6 +4873,11 @@ set /a dp+=1
         for %%W in (!fn%dp%!) do set "xv=!CRTC_%%W!"
         set "xt=1" & set "xq=c" & set "xn="
         %PUSH%
+      ) else if /i "!fn%dp%!"=="paramcount" (
+        %TMP%
+        echo(set "!tn!=!@B!@AC!@B!"
+        set "xv=!tn!" & set "xt=1" & set "xq=s" & set "xn=!tn!"
+        %PUSH%
       ) else if /i "!fn%dp%!"=="keypressed" (
         set "xv=0" & set "xt=2" & set "xq=c" & set "xn="
         %PUSH%
@@ -4802,7 +4899,10 @@ set /a dp+=1
         echo(set "!tn!=0"
         set "xv=!tn!" & set "xt=2" & set "xq=s" & set "xn=!tn!"
         %PUSH%
-      ) else call :err "unknown identifier '!fn%dp%!'"
+      ) else (
+        for %%W in (mem memw meml port portw ptr addr ofs seg cseg dseg sseg) do if /i "!fn%dp%!"=="%%W" call :err "'%%W' (direct memory, port or address access) is not available in a batch program"
+        call :err "unknown identifier '!fn%dp%!'"
+      )
     ) else (
       %ADV%
       call :expr
@@ -4880,6 +4980,26 @@ set /a dp+=1
         %TMP%
         echo(set "!tn!=!@B!@rr!@B!"
         set "xv=!@B!!tn!!@B!" & set "xq=s" & set "xn=!tn!" & set "xt=5"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="paramstr" (
+        %POP%
+        if not "!xq!"=="c" if not "!xq!"=="s" call :mat
+        if "!xq!"=="c" (set "pz_=!xv!") else set "pz_=!@B!!xn!!@B!"
+        %TMP%
+        echo(for !@P!!@P!# in (!pz_!^) do set "!tn!=!@B!@A!@P!!@P!#!@B!"
+        set "xv=!@B!!tn!!@B!" & set "xt=4" & set "xq=s" & set "xn=!tn!"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="lo" (
+        %POP%
+        set "xv=((!xv!)!@A!255)" & set "xt=1" & set "xq=e" & set "xn="
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="hi" (
+        %POP%
+        set "xv=(((!xv!)!@G!!@G!8)!@A!255)" & set "xt=1" & set "xq=e" & set "xn="
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="swap" (
+        %POP%
+        set "xv=((((!xv!)!@A!255)!@L!!@L!8)!@V!(((!xv!)!@G!!@G!8)!@A!255))" & set "xt=1" & set "xq=e" & set "xn="
         %PUSH%
       ) else if /i "!fn%dp%!"=="sin" (
         call :rfunc @rsin
@@ -5094,10 +5214,14 @@ rem ===========================================================================
 ::#PRO: set @LF=^
 ::#PRO:
 ::#PRO:
+::#PRO: set "@AC=0"
+::#PRO: set "@A0=%~f0"
+::#PRO: for %%a in (%*) do (set /a "@AC+=1" & call set "@A%%@AC%%=%%~a")
 ::#PRO: setlocal EnableDelayedExpansion
 ::#PRO: set "SP=0"
 ::#PRO: set "OUT="
 ::#PRO: set "@HP=0"
+::#PRO: call :@ctlinit
 ::#PRO: goto :MAIN
 ::#ORD: set "@rd="
 ::#ORD: if "!@ch!"=="" set "@rd=0"
@@ -5108,6 +5232,7 @@ rem ===========================================================================
 ::#ORD: if "!@ch!"==";" set "@rd=59"
 ::#ORD: if "!@ch!"=="=" set "@rd=61"
 ::#ORD: if "!@ch!"=="!@CA!" set "@rd=94"
+::#ORD: if defined @C13 if "!@ch!"=="!@C13:~1!" set "@rd=13"
 ::#ORD: if not defined @rd for /f "delims=" %%# in ("!@ch!") do set "@rd=!@O%%#!"
 ::#ORD: if not defined @rd set "@rd=63"
 ::#ORD: if !@rd! GEQ 65 if !@rd! LEQ 90 for %%# in (!@rd!) do if not "!@ch!"=="!@C%%#:~1!" set /a "@rd+=32"
