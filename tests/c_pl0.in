@@ -1,0 +1,31 @@
+const n = 6;
+var f, i, a, b, r;
+procedure fact;
+begin
+  if i > 1 then
+  begin
+    f := f * i;
+    i := i - 1;
+    call fact
+  end
+end;
+procedure gcd;
+begin
+  while b # 0 do
+  begin
+    r := a - a / b * b;
+    a := b;
+    b := r
+  end
+end;
+begin
+  f := 1; i := n; call fact; write f;
+  a := 84; b := 36; call gcd; write a;
+  i := 0;
+  while i < 5 do
+  begin
+    i := i + 1;
+    if odd i then write i * i
+  end;
+  write -(2 + 3) * 4
+end.

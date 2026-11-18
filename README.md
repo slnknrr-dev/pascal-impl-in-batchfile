@@ -27,7 +27,11 @@ hello.bat
   (`^T`, `new`, `dispose`, `nil`), `set of`, `text`, `file of T`.
 - Statements: assignment, `if`, `case` (lists, ranges, `else`/`otherwise`),
   `while`, `repeat`, `for ... to/downto`, `with`, `break`, `continue`, `exit`,
-  `halt`, `goto` to labels of the outermost `begin ... end`.
+  `halt`, `goto` to labels of the outermost `begin ... end` of a routine,
+  including non-local `goto` out of nested routines.
+- ISO 7185: strings as `packed array of char`, procedural and functional
+  parameters, conformant array parameters, `pack`/`unpack`, buffer variables
+  (`input^`, `f^`) with `get`/`put`, character input with `eoln`/`eof`.
 - Procedures and functions: value, `var` and `const` parameters, recursion
   (including mutual recursion), nested routines with access to outer locals,
   function results by name or `Result`.
@@ -86,8 +90,8 @@ Batch is a hostile target, and the design follows from measurements of
 - `integer` is 32-bit; 64-bit integers are not supported.
 - `real` has 8 significant digits. The default `writeln(x)` format follows
   Turbo Pascal (` 1.2345678000E+00`).
-- `goto` works only for labels on statements of the outermost `begin ... end`
-  of a routine.
+- Labels must be on statements of the outermost `begin ... end` of a routine.
+- Variant records do not overlay: each variant has its own fields.
 - Recursive routines run in VM mode and have no depth limit. Recursion that
   goes through a routine of another nesting level still uses `call` and is
   limited to about 200 levels by `cmd`.
