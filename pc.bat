@@ -26,6 +26,9 @@ setlocal EnableDelayedExpansion
 set ERR=0
 call :lex
 if not !ERR!==0 exit /b 1
+set "SRCDIR=%~dp1"
+call :units
+if not !ERR!==0 exit /b 1
 if "!PC_MODE!"=="tokens" (
   for /l %%T in (1,1,!nt!) do echo(!TL%%T! !TK%%T! [!TV%%T!]
   exit /b 0
@@ -144,7 +147,8 @@ rem         6 #charcode, 7 $hex, 8 real fraction, 10 exponent sign, 11 exponent,
 rem         99 char consumed (back to 0 at the end of the iteration).
 rem ---------------------------------------------------------------------------
 :lex
-set /a nt=0, st=0
+if not defined LEXAPP set "nt=0"
+set "st=0"
 for /l %%N in (1,1,!NL!) do (
   set "s=!L%%N! "
   set "t=#!s!"
@@ -490,7 +494,7 @@ set /a dp+=1
     echo(if defined OUT ^<nul set /p "=!@B!OUT!@B!"
     echo(exit /b 0
   ) else (
-    for %%S in (!bs%dp%!) do if not "!YR%%S!"=="0" echo(set "RV=!@B!!CP!$r!@B!"
+    for %%S in (!bs%dp%!) do call :retval %%S
     echo(exit /b 0
   )
   echo(!@R!
@@ -504,6 +508,243 @@ rem segments "if !PC!==N for %%@ in (!SP!) do ( ... )" inside one block; a
 rem recursive call pushes a frame and jumps to segment 1 without "call", so the
 rem depth is not limited by cmd and a call costs one loop step.
 rem ===========================================================================
+
+rem ===========================================================================
+rem Units. "uses X" with X.pas next to the program: the unit's tokens are
+rem spliced into the declarations of the program (interface headings become
+rem forward declarations, the initialization part becomes a routine called at
+rem the start of the main body).
+rem ===========================================================================
+:units
+(
+  set "uu="
+  for /l %%I in (1,1,64) do if not defined uu if %%I LSS !nt! (
+    set "ux=!TK%%I!!TV%%I!"
+    if "!ux!"=="Kuses" set "uu=%%I"
+    for %%W in (Kconst Ktype Kvar Kprocedure Kfunction Kbegin) do if "!ux!"=="%%W" set "uu=0"
+  )
+  if not defined uu exit /b 0
+  if "!uu!"=="0" exit /b 0
+  set "un=0"
+  set "uinit="
+  set "ue=!uu!"
+  set "ulst="
+  for /l %%_ in (1,1,64) do for %%E in (!ue!) do if not "!TK%%E!!TV%%E!"=="O;" (
+    if "!TK%%E!"=="I" set "ulst=!ulst! !TV%%E!"
+    set /a ue+=1
+  )
+  set "mnt=!nt!"
+  for %%U in (!ulst!) do call :unitload %%U
+  if "!un!"=="0" exit /b 0
+  rem the body of the main program: begin that matches the final end
+  set /a "mb=mnt-2, gd=0"
+  set "mbx="
+  for /l %%_ in (1,1,16) do if not defined mbx for /l %%_ in (1,1,16) do if not defined mbx for /l %%_ in (1,1,16) do if not defined mbx (
+    for %%Q in (!mb!) do set "ux=!TK%%Q!!TV%%Q!"
+    if "!ux!"=="Kend" set /a gd+=1
+    if "!ux!"=="Kbegin" set /a gd-=1
+    if "!ux!"=="Kcase" set /a gd-=1
+    if "!gd!"=="0" set "mbx=!mb!"
+    set /a mb-=1
+  )
+  rem new token order
+  set "nn=0"
+  for /l %%I in (1,1,!ue!) do (
+    set /a nn+=1
+    for %%N in (!nn!) do (
+      set "NK%%N=!TK%%I!"
+      set "NV%%N=!TV%%I!"
+      set "NL%%N=!TL%%I!"
+    )
+  )
+  for /l %%I in (1,1,!un!) do (
+    set /a nn+=1
+    for %%N in (!nn!) do (
+      set "NK%%N=!UK%%I!"
+      set "NV%%N=!UV%%I!"
+      set "NL%%N=!UL%%I!"
+    )
+  )
+  set /a ue1=ue+1
+  for /l %%I in (!ue1!,1,!mnt!) do (
+    set /a nn+=1
+    for %%N in (!nn!) do (
+      set "NK%%N=!TK%%I!"
+      set "NV%%N=!TV%%I!"
+      set "NL%%N=!TL%%I!"
+    )
+    if "%%I"=="!mbx!" for %%P in (!uinit!) do (
+      set /a nn+=1
+      for %%N in (!nn!) do (
+        set "NK%%N=I"
+        set "NV%%N=%%P"
+        set "NL%%N=!TL%%I!"
+      )
+      set /a nn+=1
+      for %%N in (!nn!) do (
+        set "NK%%N=O"
+        set "NV%%N=;"
+        set "NL%%N=!TL%%I!"
+      )
+    )
+  )
+  for /l %%I in (1,1,!nn!) do (
+    set "TK%%I=!NK%%I!"
+    set "TV%%I=!NV%%I!"
+    set "TL%%I=!NL%%I!"
+  )
+  set "nt=!nn!"
+  exit /b 0
+)
+
+rem uadd K V L: append a token to the unit stream
+:uadd
+(
+  set /a un+=1
+  set "UK!un!=%~1"
+  set "UV!un!=%~2"
+  set "UL!un!=%~3"
+  exit /b 0
+)
+
+rem unitload NAME: lex NAME.pas (if it exists) and append its declarations
+:unitload
+set /a dp+=1
+(
+  if defined UDONE_%1 (
+    set /a dp-=1
+    exit /b 0
+  )
+  set "UDONE_%1=1"
+  set "uf%dp%=!SRCDIR!%1.pas"
+  if not exist "!uf%dp%!" (
+    set /a dp-=1
+    exit /b 0
+  )
+  set "NL=0"
+  for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!uf%dp%!"') do set "NL=%%c"
+  <"!uf%dp%!" (for /l %%i in (1,1,!NL!) do (
+    set "L%%i="
+    set /p "L%%i="
+  ))
+  set "uw%dp%="
+  set /a "ub%dp%=nt+1"
+  set "LEXAPP=1"
+  call :lex
+  set "LEXAPP="
+  set "uz%dp%=!nt!"
+  for %%B in (!ub%dp%!) do if /i not "!TK%%B!!TV%%B!"=="Iunit" (
+    set /a "nt=ub%dp%-1"
+    set /a dp-=1
+    exit /b 0
+  )
+  rem nested uses (interface and implementation) first
+  for /l %%I in (!ub%dp%!,1,!uz%dp%!) do if "!TK%%I!!TV%%I!"=="Kuses" (
+    set "uq%dp%=%%I"
+    for /l %%_ in (1,1,64) do for %%E in (!uq%dp%!) do if not "!TK%%E!!TV%%E!"=="O;" (
+      if "!TK%%E!"=="I" set "uw%dp%=!uw%dp%! !TV%%E!"
+      set /a uq%dp%+=1
+    )
+  )
+  for %%U in (!uw%dp%!) do call :unitload %%U
+  rem the initialization part: scan back from the final end
+  set /a "ui%dp%=uz%dp%-2, gd=0"
+  set "ux%dp%="
+  set "us%dp%="
+  for /l %%_ in (1,1,16) do if not defined us%dp% for /l %%_ in (1,1,16) do if not defined us%dp% for /l %%_ in (1,1,16) do if not defined us%dp% (
+    for %%Q in (!ui%dp%!) do set "ux=!TK%%Q!!TV%%Q!"
+    if "!ux!"=="Kend" set /a gd+=1
+    if "!ux!"=="Kbegin" set /a gd-=1
+    if "!ux!"=="Kcase" set /a gd-=1
+    if "!gd!"=="0" (
+      set "ux%dp%=!ui%dp%!"
+      set "us%dp%=1"
+    )
+    if /i "!ux!"=="Iinitialization" if "!gd!"=="1" (
+      set "ux%dp%=!ui%dp%!"
+      set "us%dp%=1"
+    )
+    if /i "!ux!"=="Iimplementation" set "us%dp%=1"
+    if !ui%dp%! LEQ !ub%dp%! set "us%dp%=1"
+    set /a ui%dp%-=1
+  )
+  if defined ux%dp% (set /a "ue%dp%=ux%dp%-1") else set /a "ue%dp%=uz%dp%-3"
+  rem copy: interface (headings get forward) and implementation
+  set "um%dp%=0"
+  set "ug%dp%=0"
+  set "up%dp%=0"
+  for /l %%I in (!ub%dp%!,1,!ue%dp%!) do (
+    set "ux=!TK%%I!!TV%%I!"
+    set "uc=1"
+    if /i "!ux!"=="Iunit" set "uc=0"
+    if /i "!ux!"=="Iinterface" (
+      set "uc=0"
+      set "um%dp%=1"
+    )
+    if /i "!ux!"=="Iimplementation" (
+      set "uc=0"
+      set "um%dp%=2"
+    )
+    if "!um%dp%!"=="0" set "uc=0"
+    if "!ux!"=="Kuses" set "ug%dp%=1"
+    if "!ug%dp%!"=="1" (
+      set "uc=0"
+      if "!ux!"=="O;" set "ug%dp%=2"
+    )
+    if "!ug%dp%!"=="2" set "ug%dp%=0"
+    if "!uc!"=="1" (
+      set /a un+=1
+      for %%N in (!un!) do (
+        set "UK%%N=!TK%%I!"
+        set "UV%%N=!TV%%I!"
+        set "UL%%N=!TL%%I!"
+      )
+      if "!um%dp%!"=="1" if not "!up%dp%!"=="0" (
+        if "!ux!"=="O(" set /a upd+=1
+        if "!ux!"=="O)" set /a upd-=1
+        if "!ux!"=="O;" if "!upd!"=="0" (
+          set "up%dp%=0"
+          call :uadd I forward !TL%%I!
+          call :uadd O ";" !TL%%I!
+        )
+      )
+      if "!um%dp%!"=="1" (
+        set /a uj=%%I+1
+        for %%J in (!uj!) do if "!TK%%J!"=="I" (
+          if "!ux!"=="Kprocedure" (
+            set "up%dp%=1"
+            set "upd=0"
+          )
+          if "!ux!"=="Kfunction" (
+            set "up%dp%=1"
+            set "upd=0"
+          )
+        )
+      )
+    )
+  )
+  if defined ux%dp% (
+    set "UNAME=%1"
+    set "uinit=!uinit! __init%1"
+    call :uadd K procedure 0
+    call :uadd I __init%1 0
+    call :uadd O ";" 0
+    set /a "uy%dp%=ux%dp%+1, uh%dp%=uz%dp%-3"
+    call :uadd K begin 0
+    for /l %%I in (!uy%dp%!,1,!uh%dp%!) do (
+      set /a un+=1
+      for %%N in (!un!) do (
+        set "UK%%N=!TK%%I!"
+        set "UV%%N=!TV%%I!"
+        set "UL%%N=!TL%%I!"
+      )
+    )
+    call :uadd K end 0
+    call :uadd O ";" 0
+  )
+  set /a dp-=1
+  exit /b 0
+)
 
 rem ===========================================================================
 rem cgscan: token pre-pass that finds groups of mutually recursive sibling
@@ -699,7 +940,7 @@ rem vseg N: close the current segment and open segment N
 rem vret: return from the current activation of the VM routine
 :vret
 (
-  for %%S in (!VMP!) do if not "!YR%%S!"=="0" echo(set "RV=!@B!!CP!$r!@B!"
+  for %%S in (!VMP!) do call :retval %%S
   echo(set /a "SP=!CFR!-1"
   echo(if !@B!SP!@B! LSS !@P!SP!@P! (set "!VRV!=0"!@R! else for !@P!!@P!@ in (!@B!SP!@B!^) do set "!VPC!=!@B!F!@P!!@P!@_$c!@B!"
   exit /b 0
@@ -1121,6 +1362,24 @@ set /a dp+=1
   call :cstmt
   set "nws=!wn%dp%!"
   set /a dp-=1
+  exit /b 0
+)
+
+rem retval SYM: emit the hand-over of the function result (composites go
+rem through the global area @RVC)
+:retval
+(
+  set "rvt=!YR%1!"
+  if not "!rvt!"=="0" for %%C in (!rvt!) do (
+    set "rvc=!TC%%C!"
+    if "!rvc!"=="A" (
+      set "ecd=@RVC" & set "ecs=!CP!$r" & set "ect=!rvt!"
+      call :emitcopy
+    ) else if "!rvc!"=="C" (
+      set "ecd=@RVC" & set "ecs=!CP!$r" & set "ect=!rvt!"
+      call :emitcopy
+    ) else echo(set "RV=!@B!!CP!$r!@B!"
+  )
   exit /b 0
 )
 
@@ -3673,11 +3932,19 @@ set /a dp+=1
   )
   for %%F in (!cf%dp%!) do if not "!YR%%F!"=="0" (
     %TMP%
-    echo(set "!tn!=!@B!RV!@B!"
     set "xt=!YR%%F!"
     for %%C in (!xt!) do set "cc%dp%=!TC%%C!"
-    if "!cc%dp%!"=="O" (set "xv=!tn!") else set "xv=!@B!!tn!!@B!"
     set "xq=s"
+    if "!cc%dp%!"=="A" set "xq=n"
+    if "!cc%dp%!"=="C" set "xq=n"
+    if "!xq!"=="n" (
+      set "ecd=!tn!" & set "ecs=@RVC" & set "ect=!xt!"
+      call :emitcopy
+      set "xv=!tn!"
+    ) else (
+      echo(set "!tn!=!@B!RV!@B!"
+      if "!cc%dp%!"=="O" (set "xv=!tn!") else set "xv=!@B!!tn!!@B!"
+    )
     set "xn=!tn!"
     %PUSH%
   )
@@ -3819,7 +4086,7 @@ rem exitcode: leave the current procedure (or the program)
     echo(if defined OUT ^<nul set /p "=!@B!OUT!@B!"
     echo(exit /b 0
   ) else (
-    for %%L in (!lev!) do for %%F in (!FCUR%%L!) do if not "!YR%%F!"=="0" echo(set "RV=!@B!!CP!$r!@B!"
+    for %%L in (!lev!) do for %%F in (!FCUR%%L!) do call :retval %%F
     echo(exit /b 0
   )
   exit /b 0
