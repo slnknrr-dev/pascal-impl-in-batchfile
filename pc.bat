@@ -91,7 +91,7 @@ set "@G=>"
 set "@V=|"
 set "@C=^"
 set "TAB=	"
-for %%W in (and array begin case const div do downto else end file for function goto if in label mod nil not of or packed procedure program record repeat set then to type until var while with xor shl shr uses) do set "KW_%%W=%%W"
+for %%W in (constructor destructor and array begin case const div do downto else end file for function goto if in label mod nil not of or packed procedure program record repeat set then to type until var while with xor shl shr uses) do set "KW_%%W=%%W"
 for %%C in (a b c d e f g h i j k l m n o p q r s t u v w x y z _) do set "IDC_%%C=1"
 for %%C in (0 1 2 3 4 5 6 7 8 9) do (
   set "IDC_%%C=1"
@@ -115,7 +115,7 @@ set "OPC_:=1"
 set "OPC_.=1"
 set "OPC_^=1"
 set "OPC_@=1"
-for %%W in (const type var procedure function label) do set "DECL_%%W=1"
+for %%W in (const type var procedure function label constructor destructor) do set "DECL_%%W=1"
 set "SLK_S=1"
 for %%P in ("black=0" "blue=1" "green=2" "cyan=3" "red=4" "magenta=5" "brown=6" "lightgray=7" "darkgray=8" "lightblue=9" "lightgreen=10" "lightcyan=11" "lightred=12" "lightmagenta=13" "yellow=14" "white=15" "blink=128") do for /f "tokens=1,2 delims==" %%A in (%%P) do set "CRTC_%%A=%%B"
 set "SLK_C=1"
@@ -457,7 +457,7 @@ set /a dp+=1
   set "SLB!sc!=!BLAB!"
   set "bs%dp%=!BSYM!"
   for /l %%_ in (1,1,8) do if "!tk!"=="K" if defined DECL_!tv! for /l %%_ in (1,1,8) do if "!tk!"=="K" if defined DECL_!tv! (
-    if "!tk!!tv!"=="Kconst" (call :constdecl) else if "!tk!!tv!"=="Ktype" (call :typedecl) else if "!tk!!tv!"=="Kvar" (call :vardecl) else if "!tk!!tv!"=="Kprocedure" (call :procdecl) else if "!tk!!tv!"=="Kfunction" (call :procdecl) else if "!tk!!tv!"=="Klabel" (
+    if "!tk!!tv!"=="Kconst" (call :constdecl) else if "!tk!!tv!"=="Ktype" (call :typedecl) else if "!tk!!tv!"=="Kvar" (call :vardecl) else if "!tk!!tv!"=="Kprocedure" (call :procdecl) else if "!tk!!tv!"=="Kfunction" (call :procdecl) else if "!tk!!tv!"=="Kconstructor" (call :procdecl) else if "!tk!!tv!"=="Kdestructor" (call :procdecl) else if "!tk!!tv!"=="Klabel" (
       for /l %%_ in (1,1,64) do if not "!tk!!tv!"=="O;" (
         if "!tk!"=="N" set "LBL_!sc!_!tv!=1"
         %ADV%
@@ -487,9 +487,15 @@ set /a dp+=1
   for %%V in (!VL%sc%!) do call :varinit %%V
   for /l %%I in (1,1,!nic!) do if "!ICS%%I!"=="!sc!" echo(!IC%%I!
   if defined NEST!sc! echo(set "D!lev!=!CFR!"
+  set "mw%dp%=!nws!"
+  set "mt%dp%=!MOT!"
+  if not "!bs%dp%!"=="0" for %%S in (!bs%dp%!) do if defined YMO%%S call :methenter %%S
   set /a "TOPDP=%dp%+2"
   set "LBP=!bl%dp%!"
   call :compound
+  if not "!bs%dp%!"=="0" for %%S in (!bs%dp%!) do if defined YCON%%S echo(for !@P!!@P!# in (!@B!!CP!self!@B!^) do set "!@P!!@P!#_$vmt=!YMO%%S!"
+  set "nws=!mw%dp%!"
+  set "MOT=!mt%dp%!"
   if "!bs%dp%!"=="0" (
     echo(if defined OUT ^<nul set /p "=!@B!OUT!@B!"
     echo(exit /b 0
@@ -1623,7 +1629,9 @@ set /a dp+=1
 (
   set "rt="
   if "!tk!!tv!"=="Kpacked" %ADV%
-  if "!tk!"=="I" (
+  if /i "!tk!!tv!"=="Iobject" (
+    call :objtype
+  ) else if "!tk!"=="I" (
     set "lkn=!tv!" & %LOOKUP%
     if defined fs (
       for %%S in (!fs!) do if "!YK%%S!"=="T" set "rt=!YT%%S!"
@@ -1772,6 +1780,184 @@ set /a dp+=1
   exit /b 0
 )
 
+rem ===========================================================================
+rem Objects (Turbo Pascal 5.5): a record with a hidden $vmt field; methods are
+rem routines Type__Method with an implicit var parameter self; virtual
+rem methods are called through the table @VM<type>_<method> (data lines).
+rem ===========================================================================
+rem objtype: "object [(Parent)] fields and method headings end" -> rt
+:objtype
+set /a dp+=1
+(
+  %ADV%
+  set /a nty+=1
+  set "ot%dp%=!nty!"
+  set "TT!nty!=REC"
+  set "TC!nty!=C"
+  set "TOB!nty!=1"
+  set "TNM!nty!=!tdn!"
+  set "TFL!nty!= $vmt"
+  set "TF!nty!_$vmt=1"
+  set "TML!nty!="
+  if "!tk!!tv!"=="O(" (
+    %ADV%
+    set "lkn=!tv!" & %LOOKUP%
+    if not defined fs call :err "unknown parent object '!tv!'"
+    for %%S in (!fs!) do set "op%dp%=!YT%%S!"
+    for %%T in (!ot%dp%!) do for %%P in (!op%dp%!) do (
+      set "TPAR%%T=%%P"
+      set "TFL%%T=!TFL%%P!"
+      for %%F in (!TFL%%P!) do set "TF%%T_%%F=!TF%%P_%%F!"
+      set "TML%%T=!TML%%P!"
+      for %%M in (!TML%%P!) do (
+        set "TM%%T_%%M=!TM%%P_%%M!"
+        set "TMV%%T_%%M=!TMV%%P_%%M!"
+      )
+    )
+    %ADV%
+    %ADV%
+  )
+  for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="Kend" for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="Kend" (
+    set "om%dp%=0"
+    if "!tk!!tv!"=="Kprocedure" set "om%dp%=1"
+    if "!tk!!tv!"=="Kfunction" set "om%dp%=1"
+    if "!tk!!tv!"=="Kconstructor" set "om%dp%=1"
+    if "!tk!!tv!"=="Kdestructor" set "om%dp%=1"
+    if "!om%dp%!"=="1" (call :methdecl !ot%dp%!) else (
+      set "on%dp%="
+      for /l %%_ in (1,1,8) do if "!tk!"=="I" for /l %%_ in (1,1,8) do if "!tk!"=="I" (
+        set "on%dp%=!on%dp%! !tv!"
+        %ADV%
+        if "!tk!!tv!"=="O," %ADV%
+      )
+      if not "!tk!!tv!"=="O:" call :err "':' expected in object field"
+      %ADV%
+      call :ptype
+      for %%T in (!ot%dp%!) do for %%F in (!on%dp%!) do (
+        set "TF%%T_%%F=!rt!"
+        set "TFL%%T=!TFL%%T! %%F"
+      )
+      if "!tk!!tv!"=="O;" %ADV%
+    )
+  )
+  %ADV%
+  for %%T in (!ot%dp%!) do for %%M in (!TML%%T!) do if defined TMV%%T_%%M for %%S in (!TM%%T_%%M!) do >>"%KF%" echo(::@VM%%T_%%M:!YX%%S!
+  set "rt=!ot%dp%!"
+  set "ro%dp%=!rt!"
+  set /a dp-=1
+  set "rt=!ro%dp%!"
+  exit /b 0
+)
+
+rem methdecl TYPE: a method heading inside an object declaration
+:methdecl
+set /a dp+=1
+(
+  set "mk%dp%=!tv!"
+  %ADV%
+  set "mn%dp%=!tv!"
+  for %%T in (%1) do set "mg%dp%=!TNM%%T!__!tv!"
+  set /a nproc+=1
+  call :newsym !mg%dp%! F 0
+  set "ms%dp%=!ns!"
+  set "YX!ns!=P!nproc!"
+  set "YA!ns!=0"
+  set "YMO!ns!=%1"
+  if /i "!mk%dp%!"=="constructor" set "YCON!ns!=1"
+  set /a nsc+=1
+  set "YPS!ns!=!nsc!"
+  set "SCP!nsc!=!sc!"
+  set "mo%dp%=!sc!"
+  set "sc=!nsc!"
+  set /a lev+=1
+  call :newsym self P %1
+  for %%M in (!ms%dp%!) do (
+    set "YA%%M=1"
+    set "YA%%M_1=!ns!"
+  )
+  %ADV%
+  if "!tk!!tv!"=="O(" (
+    %ADV%
+    for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" for /l %%_ in (1,1,8) do if not "!tk!!tv!"=="O)" (
+      set "mm%dp%=V"
+      if "!tk!!tv!"=="Kvar" (
+        set "mm%dp%=P"
+        %ADV%
+      ) else if "!tk!!tv!"=="Kconst" %ADV%
+      set "ml%dp%="
+      for /l %%_ in (1,1,8) do if "!tk!"=="I" for /l %%_ in (1,1,8) do if "!tk!"=="I" (
+        set "ml%dp%=!ml%dp%! !tv!"
+        %ADV%
+        if "!tk!!tv!"=="O," %ADV%
+      )
+      %ADV%
+      call :ptype
+      for %%V in (!ml%dp%!) do (
+        call :newsym %%V !mm%dp%! !rt!
+        for %%M in (!ms%dp%!) do (
+          set /a YA%%M+=1
+          set /a "mj%dp%=YA%%M"
+          set "YA%%M_!mj%dp%!=!ns!"
+        )
+      )
+      if "!tk!!tv!"=="O;" %ADV%
+    )
+    %ADV%
+  )
+  if /i "!mk%dp%!"=="function" (
+    %ADV%
+    call :ptype
+    set "YR!ms%dp%!=!rt!"
+    call :newsym result V !rt!
+    set "YN!ns!=$r"
+  )
+  set "sc=!mo%dp%!"
+  set /a lev-=1
+  %ADV%
+  for %%T in (%1) do for %%N in (!mn%dp%!) do (
+    set "TM%%T_%%N=!ms%dp%!"
+    set "TMV%%T_%%N="
+    set "mx%dp%= !TML%%T! "
+    if "!mx%dp%: %%N =!"=="!mx%dp%!" set "TML%%T=!TML%%T! %%N"
+  )
+  if /i "!tk!!tv!"=="Ivirtual" (
+    %ADV%
+    if "!tk!"=="N" %ADV%
+    %ADV%
+    for %%T in (%1) do for %%N in (!mn%dp%!) do set "TMV%%T_%%N=1"
+  )
+  set /a dp-=1
+  exit /b 0
+)
+
+rem methenter SYM: inside a method body the fields and methods of self are
+rem visible (with self do); a constructor sets the type of the object
+:methenter
+(
+  set /a nws+=1
+  set "WSN!nws!=!CP!self"
+  set "WSD!nws!=1"
+  set "WST!nws!=!YMO%1!"
+  set "MOT=!YMO%1!"
+  if defined YCON%1 echo(for !@P!!@P!# in (!@B!!CP!self!@B!^) do set "!@P!!@P!#_$vmt=!YMO%1!"
+  exit /b 0
+)
+
+rem methcall: call method sym mcs on the object text mco (static name or !v!);
+rem the current token is the method name
+:methcall
+(
+  set "CSELF=!mco!"
+  set "CVIRT="
+  for %%S in (!mcs!) do for %%T in (!YMO%%S!) do for %%N in (!YN%%S!) do (
+    set "mcn=%%N"
+    set "mcn=!mcn:*__=!"
+  )
+  if defined mcv set "CVIRT=!mcn!"
+  call :callsub !mcs!
+  exit /b 0
+)
+
 rem subrange lo..hi -> rt
 :subrange
 set /a dp+=1
@@ -1890,7 +2076,13 @@ set /a dp+=1
   %ADV%
   set "pn%dp%=!tv!"
   set "pf%dp%="
-  if defined Y!sc!_!tv! for %%S in (!sc!) do for %%N in (!tv!) do set "pf%dp%=!Y%%S_%%N!"
+  set /a tq=tp+1
+  for %%Q in (!tq!) do if "!TK%%Q!!TV%%Q!"=="O." (
+    %ADV%
+    %ADV%
+    set "pn%dp%=!pn%dp%!__!tv!"
+  )
+  if defined Y!sc!_!pn%dp%! for %%S in (!sc!) do for %%N in (!pn%dp%!) do set "pf%dp%=!Y%%S_%%N!"
   if defined pf%dp% (
     for %%S in (!pf%dp%!) do set "ps%dp%=!YPS%%S!"
     %ADV%
@@ -2444,6 +2636,20 @@ set /a dp+=1
   set "if%dp%=!fs!"
   set "im%dp%=A"
   if not defined wf if not defined fs set "im%dp%=B"
+  if "!im%dp%!"=="B" if defined MOT for %%T in (!MOT!) do if defined TM%%T_!tv! set "im%dp%=M"
+  if "!im%dp%!"=="M" (
+    set /a tq=tp+1
+    for %%Q in (!tq!) do if "!TK%%Q!!TV%%Q!"=="O:=" set "im%dp%=R"
+  )
+  if "!im%dp%!"=="B" if /i "!tv!"=="inherited" set "im%dp%=H"
+  if "!ik%dp%!"=="T" (
+    set /a tq=tp+1
+    for %%Q in (!tq!) do if "!TK%%Q!!TV%%Q!"=="O." for %%S in (!fs!) do if defined TOB!YT%%S! (
+      set "im%dp%=Q"
+      set "ik%dp%=q"
+      set "iy%dp%=!YT%%S!"
+    )
+  )
   if "!ik%dp%!"=="Q" set "ik%dp%=F"
   if "!ik%dp%!"=="F" (
     set "iq%dp%=!tp!"
@@ -2451,11 +2657,51 @@ set /a dp+=1
     for %%Q in (!iq%dp%!) do set "ia%dp%=!TK%%Q!!TV%%Q!"
     if not "!ia%dp%!"=="O:=" set "im%dp%=F"
   )
-  if "!im%dp%!"=="B" (call :bproc) else if "!im%dp%!"=="F" (
+  if "!im%dp%!"=="M" (
+    for %%T in (!MOT!) do for %%N in (!tv!) do (
+      set "mcs=!TM%%T_%%N!"
+      set "mcv=!TMV%%T_%%N!"
+    )
+    set "mco=!@B!!CP!self!@B!"
+    set "im_=!mcs!"
+    call :methcall
+    for %%S in (!im_!) do if not "!YR%%S!"=="0" (%POP%)
+  ) else if "!im%dp%!"=="R" (
+    %ADV%
+    %ADV%
+    call :expr
+    for %%L in (!lev!) do for %%F in (!FCUR%%L!) do set "dt=!YR%%F!"
+    set "dn=!CP!$r"
+    set "dd=0"
+    set "dk=v"
+    call :assign
+  ) else if "!im%dp%!"=="Q" (
+    %ADV%
+    %ADV%
+    for %%T in (!iy%dp%!) do for %%N in (!tv!) do set "mcs=!TM%%T_%%N!"
+    set "mcv="
+    set "mco=!@B!!CP!self!@B!"
+    set "im_=!mcs!"
+    call :methcall
+    for %%S in (!im_!) do if not "!YR%%S!"=="0" (%POP%)
+  ) else if "!im%dp%!"=="H" (
+    %ADV%
+    for %%T in (!MOT!) do for %%P in (!TPAR%%T!) do for %%N in (!tv!) do set "mcs=!TM%%P_%%N!"
+    set "mcv="
+    set "mco=!@B!!CP!self!@B!"
+    set "im_=!mcs!"
+    call :methcall
+    for %%S in (!im_!) do if not "!YR%%S!"=="0" (%POP%)
+  ) else   if "!im%dp%!"=="B" (call :bproc) else if "!im%dp%!"=="F" (
     call :callsub !if%dp%!
     for %%S in (!if%dp%!) do if not "!YR%%S!"=="0" (%POP%)
   ) else (
     call :desig
+    if "!dk!"=="m" (
+      set "im_=!mcs!"
+      call :methcall
+      for %%S in (!im_!) do if not "!YR%%S!"=="0" (%POP%)
+    ) else (
     set "an%dp%=!dn!"
     set "ad%dp%=!dd!"
     set "at%dp%=!dt!"
@@ -2474,6 +2720,7 @@ set /a dp+=1
     set "sbd=!ae%dp%!"
     set "sbi=!ai%dp%!"
     call :assign
+    )
   )
   if "!ik%dp%!"=="T" call :err "type name in statement position"
   set /a dp-=1
@@ -3427,15 +3674,36 @@ set /a dp+=1
     if defined fs for %%S in (!fs!) do set "ik%dp%=!YK%%S!"
   )
   set "if%dp%=!fs!"
+  if "!ik%dp%!"=="B" if defined MOT for %%T in (!MOT!) do if defined TM%%T_!tv! set "ik%dp%=M"
+  if "!ik%dp%!"=="B" if /i "!tv!"=="inherited" set "ik%dp%=H"
+  if "!ik%dp%!"=="M" (
+    for %%T in (!MOT!) do for %%N in (!tv!) do (
+      set "mcs=!TM%%T_%%N!"
+      set "mcv=!TMV%%T_%%N!"
+    )
+    set "mco=!@B!!CP!self!@B!"
+    call :methcall
+    set /a dp-=1
+    exit /b 0
+  )
+  if "!ik%dp%!"=="H" (
+    %ADV%
+    for %%T in (!MOT!) do for %%P in (!TPAR%%T!) do for %%N in (!tv!) do set "mcs=!TM%%P_%%N!"
+    set "mcv="
+    set "mco=!@B!!CP!self!@B!"
+    call :methcall
+    set /a dp-=1
+    exit /b 0
+  )
   if "!ik%dp%!"=="W" (
     call :desig
-    call :readdesig
+    if "!dk!"=="m" (call :methcall) else call :readdesig
   ) else if "!ik%dp%!"=="V" (
     call :desig
-    call :readdesig
+    if "!dk!"=="m" (call :methcall) else call :readdesig
   ) else if "!ik%dp%!"=="P" (
     call :desig
-    call :readdesig
+    if "!dk!"=="m" (call :methcall) else call :readdesig
   ) else if "!ik%dp%!"=="C" (
     for %%S in (!fs!) do (
       set "xv=!YV%%S!"
@@ -3571,7 +3839,14 @@ set /a dp+=1
       %ADV%
       set "dq%dp%="
       for %%C in (!dt%dp%!) do for %%F in (!tv!) do set "dq%dp%=!TF%%C_%%F!"
+      if not defined dq%dp% for %%C in (!dt%dp%!) do for %%F in (!tv!) do if defined TM%%C_%%F (
+        set "dk%dp%=m"
+        set "dmm%dp%=!TM%%C_%%F!"
+        set "dmv%dp%=!TMV%%C_%%F!"
+        set "dq%dp%=m"
+      )
       if not defined dq%dp% call :err "unknown field '!tv!'"
+      if not "!dk%dp%!"=="m" (
       set "dt%dp%=!dq%dp%!"
       if "!dd%dp%!"=="0" (set "dn%dp%=!dn%dp%!_!tv!") else (
         %TMP%
@@ -3579,6 +3854,7 @@ set /a dp+=1
         set "dn%dp%=!tn!"
       )
       %ADV%
+      )
     ) else if "!tk!!tv!!dc%dp%!"=="O^F" (
       %ADV%
       set "dk%dp%=f"
@@ -3607,6 +3883,12 @@ set /a dp+=1
     set "sbn=!dn%dp%!"
     set "sbd=!dd%dp%!"
     set "dt=3"
+  )
+  if "!dk%dp%!"=="m" (
+    set "dk=m"
+    set "mcs=!dmm%dp%!"
+    set "mcv=!dmv%dp%!"
+    if "!dd%dp%!"=="0" (set "mco=!dn%dp%!") else set "mco=!@B!!dn%dp%!!@B!"
   )
   set "dn=!dn%dp%!"
   set "dd=!dd%dp%!"
@@ -3844,10 +4126,21 @@ set /a dp+=1
   set "cf%dp%=%1"
   set "cn%dp%=!YA%1!"
   set "cl%dp%="
+  set "cb%dp%=1"
+  set "cj%dp%="
+  set "co%dp%="
+  if defined CSELF (
+    set "cl%dp%=!@A! set "A1=!CSELF!""
+    set "cb%dp%=2"
+    set "cj%dp%=!CVIRT!"
+    set "co%dp%=!CSELF!"
+    set "CSELF="
+    set "CVIRT="
+  )
   %ADV%
   if "!tk!!tv!"=="O(" (
     %ADV%
-    for /l %%I in (1,1,!cn%dp%!) do (
+    for /l %%I in (!cb%dp%!,1,!cn%dp%!) do (
       for %%F in (!cf%dp%!) do set "cp%dp%=!YA%%F_%%I!"
       for %%P in (!cp%dp%!) do (
         set "cm%dp%=!YK%%P!"
@@ -3927,6 +4220,10 @@ set /a dp+=1
         set "cxl=!@B!!px!!YN%%F!!@B!"
       )
     )
+    if defined cj%dp% (
+      echo(for !@P!!@P!# in (!co%dp%!^) do for !@P!!@P!$ in (!@B!!@P!!@P!#_$vmt!@B!^) do set "@VMX=!@B!@VM!@P!!@P!$_!cj%dp%!!@B!"
+      set "cxl=!@B!@VMX!@B!"
+    )
     echo(set /a SP=!CFR!+1!cl%dp%! !@A! call :!cxl! !@A! set "SP=!CFR!"!cr%dp%!
     if defined NLG call :gtcheck
   )
@@ -3996,6 +4293,17 @@ rem ===========================================================================
     call :desig
     echo(set /a "@HP+=1"
     if "!dd!"=="0" (echo(set "!dn!=!@B!@HP!@B!") else echo(for !@P!!@P!# in (!@B!!dn!!@B!^) do set "!@P!!@P!#=!@B!@HP!@B!"
+    if "!tk!!tv!"=="O," if "!dd!"=="0" (
+      %ADV%
+      for %%C in (!dt!) do set "nw_=!TPN%%C!"
+      set "lkn=!nw_!" & %LOOKUP%
+      for %%S in (!fs!) do for %%T in (!YT%%S!) do for %%N in (!tv!) do (
+        set "mcs=!TM%%T_%%N!"
+        set "mcv="
+      )
+      set "mco=H!@B!!dn!!@B!"
+      if defined mcs call :methcall
+    )
     for /l %%_ in (1,1,16) do if not "!tk!!tv!"=="O)" %ADV%
     %ADV%
   ) else if /i "!bn!"=="dispose" (

@@ -42,6 +42,14 @@ hello.bat
   `readln`, `eof`, `eoln`; text files (`assign`, `reset`, `rewrite`, `append`,
   `close`, `erase`); typed binary files (`read`, `write`, `seek`, `filesize`,
   `filepos`) stored byte-exact through `certutil -encodehex/-decodehex`.
+- Turbo Pascal: `string[n]` (truncated on assignment, `s[0]`), `ParamCount`,
+  `ParamStr`, `Lo`, `Hi`, `Swap`, `absolute` (alias of another variable),
+  control characters `#1`..`#31`, untyped files with `blockread`/`blockwrite`,
+  `sizeof`, `{$mode tp}` (16-bit `integer`), `{$R+}` (array range checks).
+- Units: `uses X` compiles `X.pas` from the program folder (interface,
+  implementation, initialization part, nested `uses`).
+- Objects (Turbo Pascal 5.5): fields and methods, inheritance, `virtual`
+  methods, constructors, `inherited`, `Parent.Method`, `new(p, Init(...))`.
 - CRT: `clrscr`, `gotoxy`, `textcolor`, `textbackground` (ANSI escape
   sequences), `delay`, `readkey`, color constants.
 - Built-ins: `abs`, `sqr`, `sqrt`, `sin`, `cos`, `arctan`, `exp`, `ln`,
@@ -96,7 +104,8 @@ Batch is a hostile target, and the design follows from measurements of
   goes through a routine of another nesting level still uses `call` and is
   limited to about 200 levels by `cmd`.
 - On the console, an empty input line counts as end of input for `eof`.
-- Objects, classes, units and procedural types are not supported.
+- Delphi classes, interfaces and generics are not supported. `mem`, `port`,
+  `inline`, `@` and absolute addresses report a clear error.
 - Batch is slow: compiling a 40-line program takes several seconds, and each
   procedure call costs a few milliseconds at run time.
 
