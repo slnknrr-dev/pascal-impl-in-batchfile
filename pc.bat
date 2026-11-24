@@ -628,11 +628,16 @@ set /a dp+=1
     exit /b 0
   )
   set "NL=0"
-  for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!uf%dp%!"') do set "NL=%%c"
-  <"!uf%dp%!" (for /l %%i in (1,1,!NL!) do (
+  rem find /n turns LF-only lines into CRLF ones; set /p is !-safe
+  set "uq%dp%=!TEMP!\pc_u!RANDOM!!RANDOM!.txt"
+  %SystemRoot%\System32\find.exe /n /v "" < "!uf%dp%!" > "!uq%dp%!"
+  for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!uq%dp%!"') do set "NL=%%c"
+  <"!uq%dp%!" (for /l %%i in (1,1,!NL!) do (
     set "L%%i="
     set /p "L%%i="
+    if defined L%%i set "L%%i=!L%%i:*]=!"
   ))
+  del "!uq%dp%!" 2>nul
   set "uw%dp%="
   set /a "ub%dp%=nt+1"
   set "LEXAPP=1"
@@ -6284,8 +6289,11 @@ rem ===========================================================================
 ::#FILE: >&2 echo Runtime error 2: file not found: !@fn!
 ::#FILE: call :@halt 2>nul
 ::#FILE: )
-::#FILE: for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!@fn!"') do set "%%f#n=%%c"
-::#FILE: <"!@fn!" (for /l %%i in (1,1,!%%f#n!) do (set "@fl=" & set /p "@fl=" & set "%%f_%%i=!@fl!"))
+::#FILE: set "@fq=!TEMP!\pc_t!RANDOM!!RANDOM!.txt"
+::#FILE: %SystemRoot%\System32\find.exe /n /v "" <"!@fn!" >"!@fq!"
+::#FILE: for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!@fq!"') do set "%%f#n=%%c"
+::#FILE: <"!@fq!" (for /l %%i in (1,1,!%%f#n!) do (set "@fl=" & set /p "@fl=" & set "%%f_%%i=!@fl:*]=!"))
+::#FILE: del "!@fq!" 2>nul
 ::#FILE: )
 ::#FILE: exit /b 0
 ::#FILE: )
