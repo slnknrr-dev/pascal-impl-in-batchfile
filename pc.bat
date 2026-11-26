@@ -24,16 +24,24 @@ for /f "tokens=1* delims=:" %%A in ('%PC_FS% /n /r /c:".*" "%PC_SRC%"') do (
 call :tables
 setlocal EnableDelayedExpansion
 set ERR=0
+call :mktd
 call :lex
-if not !ERR!==0 exit /b 1
+if not !ERR!==0 (
+  rd /s /q "!PC_TD!" 2>nul
+  exit /b 1
+)
 set "SRCDIR=%~dp1"
 call :units
-if not !ERR!==0 exit /b 1
+if not !ERR!==0 (
+  rd /s /q "!PC_TD!" 2>nul
+  exit /b 1
+)
 if "!PC_MODE!"=="tokens" (
   for /l %%T in (1,1,!nt!) do echo(!TL%%T! !TK%%T! [!TV%%T!]
+  rd /s /q "!PC_TD!" 2>nul
   exit /b 0
 )
-set "KF=!TEMP!\pc_k_!RANDOM!!RANDOM!.txt"
+set "KF=!PC_TD!\k.txt"
 break> "!KF!"
 set "pdn=0"
 call :cgscan
@@ -69,6 +77,7 @@ if defined USE_HALT call :copylib HALT >> "!PC_OUT!"
 call :ctlemit >> "!PC_OUT!"
 type "!KF!" >> "!PC_OUT!"
 del "!KF!" 2>nul
+rd /s /q "!PC_TD!" 2>nul
 "%PC_FS%" /b /c:"::@C" /c:"::@O" /c:"::@T" "!PC_SELF!" >> "!PC_OUT!"
 if defined USE_BFILE "%PC_FS%" /b /c:"::@H" "!PC_SELF!" >> "!PC_OUT!"
 exit /b 0
@@ -321,8 +330,16 @@ rem ===========================================================================
 rem Errors. A compile error prints a message and stops pc.bat at once
 rem (a fatal syntax error unwinds every call level).
 rem ===========================================================================
+rem mktd: a private temporary folder for this compile (md is atomic, so two
+rem compiles started in the same second cannot share it) -> PC_TD
+:mktd
+set "PC_TD=!TEMP!\pc_c!RANDOM!!RANDOM!"
+md "!PC_TD!" 2>nul || goto :mktd
+exit /b 0
+
 :err
 >&2 echo pc: line !tl!: %~1
+if defined PC_TD rd /s /q "!PC_TD!" 2>nul
 call :halt 2>nul
 :halt
 ()
@@ -629,7 +646,7 @@ set /a dp+=1
   )
   set "NL=0"
   rem find /n turns LF-only lines into CRLF ones; set /p is !-safe
-  set "uq%dp%=!TEMP!\pc_u!RANDOM!!RANDOM!.txt"
+  set "uq%dp%=!PC_TD!\u%dp%.txt"
   %SystemRoot%\System32\find.exe /n /v "" < "!uf%dp%!" > "!uq%dp%!"
   for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!uq%dp%!"') do set "NL=%%c"
   <"!uq%dp%!" (for /l %%i in (1,1,!NL!) do (
@@ -965,7 +982,7 @@ set /a dp+=1
   set "gg%dp%=!YG%1!"
   for %%G in (!gg%dp%!) do (
     if not defined GF%%G (
-      set "GF%%G=!TEMP!\pc_g%%G_!RANDOM!!RANDOM!.txt"
+      set "GF%%G=!PC_TD!\g%%G.txt"
       break>"!GF%%G!"
     )
     if not defined GV%%G set "GV%%G=!GM%%G!"
@@ -6013,6 +6030,10 @@ rem ===========================================================================
 ::#PRO: set "@HP=0"
 ::#PRO: call :@ctlinit
 ::#PRO: goto :MAIN
+::#PRO: :@mktmp
+::#PRO: set "@TD=!TEMP!\pc_r!RANDOM!!RANDOM!"
+::#PRO: md "!@TD!" 2>nul || goto :@mktmp
+::#PRO: exit /b 0
 ::#ORD: set "@rd="
 ::#ORD: if "!@ch!"=="" set "@rd=0"
 ::#ORD: if "!@ch!"==" " set "@rd=32"
@@ -6343,11 +6364,13 @@ rem ===========================================================================
 ::#FILE: >&2 echo Runtime error 2: file not found: !@fn!
 ::#FILE: call :@halt 2>nul
 ::#FILE: )
-::#FILE: set "@fq=!TEMP!\pc_t!RANDOM!!RANDOM!.txt"
+::#FILE: call :@mktmp
+::#FILE: set "@fq=!@TD!\t.txt"
 ::#FILE: %SystemRoot%\System32\find.exe /n /v "" <"!@fn!" >"!@fq!"
 ::#FILE: for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!@fq!"') do set "%%f#n=%%c"
 ::#FILE: <"!@fq!" (for /l %%i in (1,1,!%%f#n!) do (set "@fl=" & set /p "@fl=" & set "%%f_%%i=!@fl:*]=!"))
 ::#FILE: del "!@fq!" 2>nul
+::#FILE: rd "!@TD!" 2>nul
 ::#FILE: )
 ::#FILE: exit /b 0
 ::#FILE: )
@@ -6650,7 +6673,8 @@ rem ===========================================================================
 ::#BFILE: )
 ::#BFILE: for %%s in ("!@fn!") do set "@bsz=%%~zs"
 ::#BFILE: if not "!@bsz!"=="0" (
-::#BFILE: set "@bh=!TEMP!\pc_b!RANDOM!!RANDOM!.hex"
+::#BFILE: call :@mktmp
+::#BFILE: set "@bh=!@TD!\b.hex"
 ::#BFILE: %SystemRoot%\System32\certutil.exe -f -encodehex "!@fn!" "!@bh!" 4 >nul
 ::#BFILE: for /f %%c in ('%SystemRoot%\System32\find.exe /c /v "" ^< "!@bh!"') do set "@bl=%%c"
 ::#BFILE: <"!@bh!" (for /l %%i in (1,1,!@bl!) do (
@@ -6662,6 +6686,7 @@ rem ===========================================================================
 ::#BFILE: )
 ::#BFILE: ))
 ::#BFILE: del "!@bh!" 2>nul
+::#BFILE: rd "!@TD!" 2>nul
 ::#BFILE: )
 ::#BFILE: )
 ::#BFILE: exit /b 0
@@ -6679,7 +6704,8 @@ rem ===========================================================================
 ::#BFILE: (
 ::#BFILE: for %%f in (!@F!) do if defined %%f#w (
 ::#BFILE: set "@fn=!%%f!"
-::#BFILE: set "@bh=!TEMP!\pc_b!RANDOM!!RANDOM!.hex"
+::#BFILE: call :@mktmp
+::#BFILE: set "@bh=!@TD!\b.hex"
 ::#BFILE: set "@fl="
 ::#BFILE: set "@bk=0"
 ::#BFILE: set /a "@bm=%%f#n-1"
@@ -6696,6 +6722,7 @@ rem ===========================================================================
 ::#BFILE: ) >"!@bh!"
 ::#BFILE: if !%%f#n!==0 (break>"!@fn!") else %SystemRoot%\System32\certutil.exe -f -decodehex "!@bh!" "!@fn!" >nul
 ::#BFILE: del "!@bh!" 2>nul
+::#BFILE: rd "!@TD!" 2>nul
 ::#BFILE: set "%%f#w="
 ::#BFILE: )
 ::#BFILE: exit /b 0
