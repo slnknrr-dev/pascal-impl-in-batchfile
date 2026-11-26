@@ -2766,6 +2766,23 @@ rem ===========================================================================
   exit /b 0
 )
 
+rem derefres: the function result on the stack is a pointer followed by ^;
+rem read the designator f(x)^... that starts from it.
+:derefres
+(
+  %POP%
+  if "!xq!"=="c" (
+    %TMP%
+    echo(set "!tn!=!xv!"
+    set "xn=!tn!"
+  ) else if not "!xq!"=="s" call :mat
+  set "DPREN=!xn!"
+  set "DPRET=!xt!"
+  call :desig
+  if "!dk!"=="m" (call :methcall) else call :readdesig
+  exit /b 0
+)
+
 rem mat: materialize an ordinal expression into a temporary.
 :mat
 (
@@ -3730,8 +3747,10 @@ set /a dp+=1
     %ADV%
   ) else if "!ik%dp%!"=="F" (
     call :callsub !if%dp%!
+    if "!tk!!tv!"=="O^" call :derefres
   ) else if "!ik%dp%!"=="Q" (
     call :callsub !if%dp%!
+    if "!tk!!tv!"=="O^" call :derefres
   ) else if "!ik%dp%!"=="T" (
     for %%S in (!fs!) do set "ct%dp%=!YT%%S!"
     %ADV%
@@ -3758,7 +3777,12 @@ set /a dp+=1
   set "ds%dp%="
   set "dg%dp%=!tv!"
   set "wfn=!tv!" & %WITHF%
-  if defined wf (
+  if defined DPREN (
+    rem designator that starts from a pointer value: f(x)^.field
+    set "dn%dp%=!DPREN!"
+    set "dd%dp%=0"
+    set "dt%dp%=!DPRET!"
+  ) else if defined wf (
     for %%W in (!wf!) do (
       set "dn%dp%=!WSN%%W!"
       set "dd%dp%=!WSD%%W!"
@@ -3793,7 +3817,9 @@ set /a dp+=1
       if "!dy%dp%!"=="P" set "dd%dp%=1"
     )
   )
-  %ADV%
+  if defined DPREN (set "DPREN=") else (
+    %ADV%
+  )
   for /l %%_ in (1,1,4) do if "!dk%dp%!"=="v" if "!tk!"=="O" for /l %%_ in (1,1,4) do if "!dk%dp%!"=="v" (
     for %%C in (!dt%dp%!) do set "dc%dp%=!TC%%C!"
     if "!tk!!tv!"=="O[" (
