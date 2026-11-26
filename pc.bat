@@ -5642,7 +5642,35 @@ set /a dp+=1
     ) else (
       %ADV%
       call :expr
-      if /i "!fn%dp%!"=="ord" (
+      set "fc%dp%="
+      for %%W in (integer longint cardinal longword smallint int64 qword) do if /i "!fn%dp%!"=="%%W" set "fc%dp%=1"
+      if /i "!fn%dp%!"=="byte" set "fc%dp%=&255"
+      if /i "!fn%dp%!"=="word" set "fc%dp%=&65535"
+      if /i "!fn%dp%!"=="shortint" set "fc%dp%=s8"
+      if /i "!fn%dp%!"=="char" set "fc%dp%=c"
+      if /i "!fn%dp%!"=="boolean" set "fc%dp%=b"
+      if defined fc%dp% (
+        rem value typecast to a built-in ordinal type: Integer(x), Byte(x), Char(x)
+        %POP%
+        if "!xt!"=="5" call :err "cannot typecast a real value"
+        if "!fc%dp%:~0,1!"=="&" (
+          if "!xq!"=="c" (set /a "xv=(!xv!)!fc%dp%!") else (
+            set "xv=((!xv!)!fc%dp%!)"
+            set "xq=e"
+            set "xn="
+          )
+        ) else if "!fc%dp%!"=="s8" (
+          if "!xq!"=="c" (set /a "xv=((!xv!)+128&255)-128") else (
+            set "xv=(((!xv!)+128&255)-128)"
+            set "xq=e"
+            set "xn="
+          )
+        )
+        set "xt=1"
+        if "!fc%dp%!"=="c" set "xt=3"
+        if "!fc%dp%!"=="b" set "xt=2"
+        %PUSH%
+      ) else if /i "!fn%dp%!"=="ord" (
         for %%X in (!xsp!) do set "XT%%X=1"
       ) else if /i "!fn%dp%!"=="chr" (
         for %%X in (!xsp!) do set "XT%%X=3"
