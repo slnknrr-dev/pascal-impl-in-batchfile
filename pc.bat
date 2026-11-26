@@ -3141,13 +3141,13 @@ rem reduce: apply the operator on top of the operator stack
     if "!bc!"=="R" (
       set "xt=5"
       if "!bq!"=="c" (
-        if "!bv:~0,1!"=="-" (set "xv=!bv:~1!") else set "xv=-!bv!"
+        if "!bv:~0,1!"=="-" (set "xv=!bv:~1!") else if not "!bv!"=="0:0" (set "xv=-!bv!") else set "xv=!bv!"
         set "xq=c"
         set "xn="
       ) else (
         %TMP%
         echo(set "!tn!=!bv!"
-        echo(if "!@B!!tn!:~0,1!@B!"=="-" (set "!tn!=!@B!!tn!:~1!@B!"!@R! else set "!tn!=-!@B!!tn!!@B!"
+        echo(if "!@B!!tn!:~0,1!@B!"=="-" (set "!tn!=!@B!!tn!:~1!@B!"!@R! else if not "!@B!!tn!!@B!"=="0:0" set "!tn!=-!@B!!tn!!@B!"
         set "xv=!@B!!tn!!@B!"
         set "xq=s"
         set "xn=!tn!"
@@ -6066,7 +6066,7 @@ rem ===========================================================================
 ::#REAL: )
 ::#REAL: :@rsub
 ::#REAL: (
-::#REAL: if "!@rb:~0,1!"=="-" (set "@rb=!@rb:~1!") else set "@rb=-!@rb!"
+::#REAL: if "!@rb:~0,1!"=="-" (set "@rb=!@rb:~1!") else if not "!@rb!"=="0:0" set "@rb=-!@rb!"
 ::#REAL: call :@radd
 ::#REAL: exit /b 0
 ::#REAL: )
