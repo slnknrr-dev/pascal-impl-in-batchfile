@@ -456,7 +456,7 @@ set /a dp+=1
   set "bl%dp%=!BLAB!"
   set "SLB!sc!=!BLAB!"
   set "bs%dp%=!BSYM!"
-  for /l %%_ in (1,1,8) do if "!tk!"=="K" if defined DECL_!tv! for /l %%_ in (1,1,8) do if "!tk!"=="K" if defined DECL_!tv! (
+  for /l %%_ in (1,1,16) do if "!tk!"=="K" if defined DECL_!tv! for /l %%_ in (1,1,16) do if "!tk!"=="K" if defined DECL_!tv! for /l %%_ in (1,1,16) do if "!tk!"=="K" if defined DECL_!tv! (
     if "!tk!!tv!"=="Kconst" (call :constdecl) else if "!tk!!tv!"=="Ktype" (call :typedecl) else if "!tk!!tv!"=="Kvar" (call :vardecl) else if "!tk!!tv!"=="Kprocedure" (call :procdecl) else if "!tk!!tv!"=="Kfunction" (call :procdecl) else if "!tk!!tv!"=="Kconstructor" (call :procdecl) else if "!tk!!tv!"=="Kdestructor" (call :procdecl) else if "!tk!!tv!"=="Klabel" (
       for /l %%_ in (1,1,64) do if not "!tk!!tv!"=="O;" (
         if "!tk!"=="N" set "LBL_!sc!_!tv!=1"
