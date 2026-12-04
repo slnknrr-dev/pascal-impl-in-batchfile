@@ -1,0 +1,6 @@
+first: [Hello 100%! ^caret]
+sum: 100
+1: [alpha]
+2: [beta & gamma]
+3: [line number 1 with some padding text to cross 1023 bytes]
+lines: 62 last: [line number 60 with some padding text to cross 1023 bytes]

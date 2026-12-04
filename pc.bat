@@ -4603,7 +4603,7 @@ set /a dp+=1
   set "rl%dp%=%1"
   set "rb%dp%="
   set "rf%dp%="
-  set "rg%dp%=if not defined @INL (set "@IN=" !@A! set /p "@IN=!@B!OUT!@B!" !@A! set "OUT=" !@A! set "@INL=1"!@R!"
+  set "rg%dp%=if not defined @INL (call :@rdln !@A! set "OUT=" !@A! set "@INL=1"!@R!"
   set "rt%dp%=RDTOK"
   %ADV%
   if "!tk!!tv!"=="O(" (
@@ -4689,7 +4689,7 @@ set /a dp+=1
     if defined rf%dp% (
       echo(!rf%dp%!
       echo(if not defined @INL call :@fnext
-    ) else echo(if not defined @INL (set "@IN=" !@A! set /p "@IN=!@B!OUT!@B!" !@A! set "OUT="!@R!
+    ) else echo(if not defined @INL (call :@rdln !@A! set "OUT="!@R!
     echo(set "@INL="
   )
   if defined rf%dp% (
@@ -6035,6 +6035,50 @@ rem ===========================================================================
 ::#PRO: set "@HP=0"
 ::#PRO: call :@ctlinit
 ::#PRO: goto :MAIN
+::#PRO: rem @rdln: next input line -> @IN (prompt: pending OUT); @rdl0: without prompt.
+::#PRO: rem set /p does not split a bare LF, so text with LF line ends arrives as
+::#PRO: rem a block of up to 1023 bytes: keep it in @IB and hand out one line per call.
+::#PRO: rem errorlevel 1 when nothing could be read.
+::#PRO: :@rdln
+::#PRO: set "@PR=!OUT!"
+::#PRO: goto :@rdl1
+::#PRO: :@rdl0
+::#PRO: set "@PR="
+::#PRO: :@rdl1
+::#PRO: if defined @IB goto :@rdlb
+::#PRO: set "@IN="
+::#PRO: set /p "@IN=!@PR!"
+::#PRO: if not defined @IN exit /b 1
+::#PRO: for %%L in ("!@LF!") do if "!@IN!"=="!@IN:%%~L=!" exit /b 0
+::#PRO: set "@IB=!@IN!"
+::#PRO: set "@PR="
+::#PRO: :@rdlb
+::#PRO: if defined @PR (
+::#PRO: <nul set /p "=!@PR!"
+::#PRO: set "@PR="
+::#PRO: )
+::#PRO: set "@IR="
+::#PRO: for %%L in ("!@LF!") do set "@IR=!@IB:*%%~L=!"
+::#PRO: if "!@IR!"=="!@IB!" (
+::#PRO: set "@IN="
+::#PRO: set /p "@IN="
+::#PRO: if defined @IN (
+::#PRO: set "@IB=!@IB!!@IN!"
+::#PRO: goto :@rdlb
+::#PRO: )
+::#PRO: set "@IN=!@IB!"
+::#PRO: set "@IB="
+::#PRO: exit /b 0
+::#PRO: )
+::#PRO: set "@t=#!@IB!"
+::#PRO: set "@n=0"
+::#PRO: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@t:~%%#,1!"=="" (set /a "@n+=%%#" & set "@t=!@t:~%%#!")
+::#PRO: set "@t=#!@IR!"
+::#PRO: for %%# in (4096 2048 1024 512 256 128 64 32 16 8 4 2 1) do if not "!@t:~%%#,1!"=="" (set /a "@n-=%%#" & set "@t=!@t:~%%#!")
+::#PRO: set /a "@n-=1"
+::#PRO: for %%# in (!@n!) do set "@IN=!@IB:~0,%%#!"
+::#PRO: set "@IB=!@IR!"
+::#PRO: exit /b 0
 ::#PRO: :@mktmp
 ::#PRO: set "@TD=!TEMP!\pc_r!RANDOM!!RANDOM!"
 ::#PRO: md "!@TD!" 2>nul || goto :@mktmp
@@ -6055,7 +6099,7 @@ rem ===========================================================================
 ::#ORD: if !@rd! GEQ 65 if !@rd! LEQ 90 for %%# in (!@rd!) do if not "!@ch!"=="!@C%%#:~1!" set /a "@rd+=32"
 ::#RDTOK: set "@IT="
 ::#RDTOK: for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$")
-::#RDTOK: if not defined @IT (set "@IN=" & set /p "@IN=" & for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$"))
+::#RDTOK: if not defined @IT (call :@rdl0 & for /f "tokens=1*" %%# in ("!@IN!") do (set "@IT=%%#" & set "@IN=%%$"))
 ::#RDTOK: if defined @IT if "!@IT:~0,1!"=="0" for /f "tokens=* delims=0" %%# in ("!@IT!0") do (set "@IT=%%#" & set "@IT=!@IT:~0,-1!")
 ::#STRLEN: set "@t=#!@s!"
 ::#STRLEN: set "@n=0"
@@ -6458,9 +6502,7 @@ rem ===========================================================================
 ::#SEOF: (
 ::#SEOF: set "@fe=0"
 ::#SEOF: if not defined @INL if not defined @EOF (
-::#SEOF: cd .
-::#SEOF: set "@IN="
-::#SEOF: set /p "@IN=!OUT!"
+::#SEOF: call :@rdln
 ::#SEOF: set "OUT="
 ::#SEOF: if errorlevel 1 (set "@EOF=1") else set "@INL=1"
 ::#SEOF: )
