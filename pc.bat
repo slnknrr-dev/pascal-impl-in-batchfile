@@ -2105,6 +2105,10 @@ set /a dp+=1
     set "pn%dp%=!pn%dp%!__!tv!"
   )
   if defined Y!sc!_!pn%dp%! for %%S in (!sc!) do for %%N in (!pn%dp%!) do set "pf%dp%=!Y%%S_%%N!"
+  rem reuse the symbol only for the body of a forward or interface heading;
+  rem a routine that already has a body (e.g. a private one of a unit) is shadowed
+  if defined pf%dp% for %%S in (!pf%dp%!) do if defined YBD%%S set "pf%dp%="
+  if defined pf%dp% for %%S in (!pf%dp%!) do if not "!YK%%S!"=="F" set "pf%dp%="
   if defined pf%dp% (
     for %%S in (!pf%dp%!) do set "ps%dp%=!YPS%%S!"
     %ADV%
@@ -2230,6 +2234,7 @@ set /a dp+=1
     set /a lev+=1, tmpn=0
     set "CP=F!CFR!_"
     for %%F in (!pf%dp%!) do (
+      set "YBD%%F=1"
       set "BLAB=!YX%%F!"
       set "BSYM=%%F"
     )
