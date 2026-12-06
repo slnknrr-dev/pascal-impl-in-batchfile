@@ -1,0 +1,38 @@
+# TOML sample
+title = "TOML & batch"
+version = 2
+pi = 3.14159
+big = 1_000_000
+mask = 0xFF
+perm = 0o755
+flags = 0b1011
+enabled = true
+date = 1979-05-27T07:32:00Z
+[owner]
+name = "Tom \"T\" Preston"   # inline comment
+path = 'C:\Users\tom'
+site = "100% ok! a^b"
+[database]
+ports = [ 8000, 8001, 8002 ]
+data = [ ["gamma", "delta"], [1, 2] ]
+temp_targets = { cpu = 79.5, case = 72.0 }
+multi = [
+  "one",   # comment
+  "two",
+]
+[servers.alpha]
+ip = "10.0.0.1"
+dc = "eqdc10"
+[servers.beta]
+ip = "10.0.0.2"
+role.kind = "backup"
+[[products]]
+name = "Hammer"
+sku = 738594937
+[[products]]
+[[products]]
+name = "Nail"
+color = "gray"
+notes = """
+first line
+100% second!"""

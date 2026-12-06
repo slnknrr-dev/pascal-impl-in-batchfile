@@ -1,0 +1,61 @@
+job 1: fx_rgb.png -> fx_out_gray.png
+  read 416 bytes, chunks IHDR tEXt IDAT IDAT IEND
+  inflate: fixed, 1168 bytes
+  image 24x16 rgb, pixels crc 993833F3
+  effects: grayscale, pixels crc 75F254E8
+    |                        |
+    |.......::::::::---------|
+    |.::------:------@-======|
+    |:::---------=@@@@@@@=+++|
+    |---------===@@@@@@@@@+++|
+    |-========++++@@@@@@@****|
+    |===+++++++++****@***####|
+    |++++++*********########%|
+  wrote 1236 bytes, reread ok: stored
+job 2: fx_rgb.png -> fx_out_invert.png
+  image 24x16 rgb, pixels crc 993833F3
+  effects: invert, pixels crc 19E62653
+    |@@@@@@@@@@@@@@@@@@@@@@@@|
+    |%%%%%%#########*********|
+    |%##************* *++++++|
+    |###*********+       ====|
+    |*********+++         ==-|
+    |+++++++++====       ----|
+    |+++========----- ---::::|
+    |=====---------::::::::..|
+  wrote 1236 bytes, reread ok: stored
+job 3: fx_rgb.png -> fx_out_sepia.png
+  image 24x16 rgb, pixels crc 993833F3
+  effects: sepia flip, pixels crc 5603CD71
+    |                        |
+    |======--------:::::::...|
+    |+++++==@====---======:::|
+    |****@@@@@@@==========---|
+    |##*@@@@@@@@@+++=========|
+    |%###@@@@@@@****++++++++=|
+    |%%%%%%%@######*******+++|
+    |@@@@@%%%%%%%%#######****|
+  wrote 1236 bytes, reread ok: stored
+job 4: fx_rgb.png -> fx_out_bw.png
+  image 24x16 rgb, pixels crc 993833F3
+  effects: brightness threshold, pixels crc CDF4D14C
+    |                        |
+    |                        |
+    |                @       |
+    |             @@@@@@@    |
+    |            @@@@@@@@@   |
+    |             @@@@@@@@@@@|
+    |              @@@@@@@@@@|
+    |        @@@@@@@@@@@@@@@@|
+  wrote 1236 bytes, reread ok: stored
+job 5: fx_rgba.png -> fx_out_rgba.png
+  read 204 bytes, chunks IHDR tEXt IDAT IDAT IEND
+  inflate: dynamic, 264 bytes
+  image 8x8 rgba, pixels crc 70AE8521
+  effects: invert blur, pixels crc 0EF1BA9D
+    |+===---:|
+    |===---::|
+    |===--:::|
+    |==---:::|
+  wrote 332 bytes, reread ok: stored
+done, 5 jobs

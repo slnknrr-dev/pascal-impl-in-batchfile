@@ -1,0 +1,95 @@
+== 29 significant lines
+== as JSON
+{
+  "name": "pc-demo",
+  "version": 1.5,
+  "debug": false,
+  "retries": 3,
+  "owner": null,
+  "paths": {
+    "root": "C:\\pc\\bin",
+    "temp": "%TEMP%\\pc"
+  },
+  "servers": [
+    {
+      "host": "alpha.local",
+      "port": 8080,
+      "tags": [
+        "web",
+        "primary",
+        1
+      ]
+    },
+    {
+      "host": "beta.local",
+      "port": 8081,
+      "tags": []
+    }
+  ],
+  "limits": {
+    "cpu": 2,
+    "mem": 512,
+    "note": "a, b"
+  },
+  "motd": "Hello & welcome!\n100% batch\n",
+  "summary": "folded text on one line\n",
+  "matrix": [
+    [
+      1,
+      2,
+      3
+    ],
+    [
+      4,
+      5
+    ]
+  ],
+  "empty_map": {},
+  "quoted": "it's \"fine\" ^_^",
+  "bang": "wow! <yes> | no"
+}
+== queries
+servers[1].port = 8081
+motd = "Hello & welcome!\n100% batch\n"
+summary = "folded text on one line\n"
+matrix = [[1,2,3],[4,5]]
+== emitted YAML
+name: pc-demo
+version: 1.5
+debug: false
+retries: 3
+owner: null
+paths:
+  root: C:\pc\bin
+  temp: %TEMP%\pc
+servers:
+  -
+    host: alpha.local
+    port: 8080
+    tags:
+      - web
+      - primary
+      - 1
+  -
+    host: beta.local
+    port: 8081
+    tags: []
+limits:
+  cpu: 2
+  mem: 512
+  note: "a, b"
+motd: "Hello & welcome!\n100% batch\n"
+summary: "folded text on one line\n"
+matrix:
+  -
+    - 1
+    - 2
+    - 3
+  -
+    - 4
+    - 5
+empty_map: {}
+quoted: it's "fine" ^_^
+bang: wow! <yes> | no
+== round trip
+same tree after YAML -> tree -> YAML -> tree

@@ -37,11 +37,13 @@ hello.bat
   function results by name or `Result`.
 - Expressions: full Pascal precedence, `div`, `mod`, `and`, `or`, `xor`, `not`,
   `shl`, `shr`, `in`, string concatenation and comparison, real arithmetic
-  mixed with integers.
+  mixed with integers, typecasts (`Longint(x)`, `Byte(x)`, `Char(x)`, user
+  types), dereferenced function results (`Find(k)^.next^.name`).
 - I/O: `write`, `writeln` with `:width` and `:width:decimals`, `read`,
   `readln`, `eof`, `eoln`; text files (`assign`, `reset`, `rewrite`, `append`,
   `close`, `erase`); typed binary files (`read`, `write`, `seek`, `filesize`,
   `filepos`) stored byte-exact through `certutil -encodehex/-decodehex`.
+  Sources, units, text files and standard input may use CRLF or LF line ends.
 - Turbo Pascal: `string[n]` (truncated on assignment, `s[0]`), `ParamCount`,
   `ParamStr`, `Lo`, `Hi`, `Swap`, `absolute` (alias of another variable),
   control characters `#1`..`#31`, untyped files with `blockread`/`blockwrite`,
@@ -118,7 +120,26 @@ tests\runc.bat         &rem only the snippet corpus (tests\c_*.pas)
 ```
 
 Each `tests\<name>.pas` has an expected output `<name>.out` (and optional
-standard input `<name>.in`); `<name>.tok` files check the lexer.
+standard input `<name>.in`); `<name>.tok` files check the lexer. Test
+programs run with `tests` as the current folder.
+
+Larger programs in the suite:
+
+- `c_pl0.pas`: a PL/0 compiler and interpreter in the style of Wirth.
+- `jsonu.pas`: a unit with a JSON tree, parser and printers, used by:
+  - `json.pas`: parses a document and applies effects (queries, statistics,
+    upper case, ROT13, number scaling, array reversal, null pruning, key
+    sorting, flattening to `path = value` lines);
+  - `yaml.pas`: YAML (indentation blocks, flow collections, quoted and plain
+    scalars, `|` and `>` block scalars) to JSON, back to YAML, and a round
+    trip check;
+  - `toml.pas`: TOML (tables, dotted keys, arrays of tables, all string and
+    integer forms, arrays, inline tables) to JSON;
+  - `pngfx.pas`: reads PNG files (chunk CRC check, zlib inflate with stored,
+    fixed and dynamic Huffman blocks, scanline filters 0-4), applies the
+    effects listed in a JSON job file (grayscale, invert, sepia, flip,
+    brightness, threshold, blur) and writes new PNG files (zlib stored
+    blocks, Adler-32, CRC-32), then decodes them again to check them.
 
 ## License
 

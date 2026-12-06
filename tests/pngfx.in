@@ -1,0 +1,11 @@
+{
+  "jobs": [
+    { "input": "fx_rgb.png", "effects": ["grayscale"], "output": "fx_out_gray.png" },
+    { "input": "fx_rgb.png", "effects": ["invert"], "output": "fx_out_invert.png" },
+    { "input": "fx_rgb.png", "effects": ["sepia", "flip"], "output": "fx_out_sepia.png" },
+    { "input": "fx_rgb.png", "effects": [ {"name": "brightness", "amount": -60},
+                                          {"name": "threshold", "amount": 100} ],
+      "output": "fx_out_bw.png" },
+    { "input": "fx_rgba.png", "effects": ["invert", "blur"], "output": "fx_out_rgba.png" }
+  ]
+}
