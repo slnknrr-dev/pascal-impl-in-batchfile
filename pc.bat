@@ -701,6 +701,7 @@ set /a dp+=1
   set "um%dp%=0"
   set "ug%dp%=0"
   set "up%dp%=0"
+  set "uo%dp%=0"
   for /l %%I in (!ub%dp%!,1,!ue%dp%!) do (
     set "ux=!TK%%I!!TV%%I!"
     set "uc=1"
@@ -736,7 +737,13 @@ set /a dp+=1
           call :uadd O ";" !TL%%I!
         )
       )
+      rem method headings inside object/record types are not routines
       if "!um%dp%!"=="1" (
+        if /i "!ux!"=="Iobject" set /a uo%dp%+=1
+        if /i "!ux!"=="Krecord" set /a uo%dp%+=1
+        if "!ux!"=="Kend" if not "!uo%dp%!"=="0" set /a uo%dp%-=1
+      )
+      if "!um%dp%!"=="1" if "!uo%dp%!"=="0" (
         set /a uj=%%I+1
         for %%J in (!uj!) do if "!TK%%J!"=="I" (
           if "!ux!"=="Kprocedure" (
