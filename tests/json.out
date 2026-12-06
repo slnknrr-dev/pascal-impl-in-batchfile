@@ -1,0 +1,96 @@
+== lines read: 19
+== compact
+{"name":"pc-demo","version":3,"active":true,"ratio":0.75,"tags":["batch","Pascal","json"],"owner":{"login":"dev","contact":{"email":"dev@example.org","phone":null}},"items":[{"id":1,"title":"apple","price":12,"dims":[3,4,5]},{"id":2,"title":"pear","price":-7,"note":null},{"id":3,"title":"plum","price":125.0,"dims":[]}],"special":"q\"uote back\\slash 100% bang! a^b a&b <x|y> tab\tend AB","empty":{},"z_last":false}
+== stats
+    null: 2
+ boolean: 2
+  number: 11
+  string: 10
+   array: 4
+  object: 7
+depth: 5
+== queries
+name -> "pc-demo"  : string
+version -> 3  : number
+tags[1] -> "Pascal"  : string
+owner.contact.email -> "dev@example.org"  : string
+items[2].price -> 125.0  : number
+items[0].dims[2] -> 5  : number
+special -> "q\"uote back\\slash 100% bang! a^b a&b <x|y> tab\tend AB"  : string
+missing.key -> (none)
+== effect: upper + scale x2
+[{"id":2,"title":"APPLE","price":24,"dims":[6,8,10]},{"id":4,"title":"PEAR","price":-14,"note":null},{"id":6,"title":"PLUM","price":250.0,"dims":[]}]
+== effect: rot13 (twice is identity)
+["ONGPU","CNFPNY","WFBA"]
+["BATCH","PASCAL","JSON"]
+== effect: scale x0.5
+{"id":2.0,"title":"PEAR","price":-7.0,"note":null}
+== effect: reverse arrays, prune nulls, sort keys
+{
+  "active": true,
+  "empty": {},
+  "items": [
+    {
+      "dims": [],
+      "id": 3.0,
+      "price": 125.0,
+      "title": "PLUM"
+    },
+    {
+      "id": 2.0,
+      "price": -7.0,
+      "title": "PEAR"
+    },
+    {
+      "dims": [
+        5.0,
+        4.0,
+        3.0
+      ],
+      "id": 1.0,
+      "price": 12.0,
+      "title": "APPLE"
+    }
+  ],
+  "name": "PC-DEMO",
+  "owner": {
+    "contact": {
+      "email": "DEV@EXAMPLE.ORG"
+    },
+    "login": "DEV"
+  },
+  "ratio": 0.75,
+  "special": "Q\"UOTE BACK\\SLASH 100% BANG! A^B A&B <X|Y> TAB\tEND AB",
+  "tags": [
+    "JSON",
+    "PASCAL",
+    "BATCH"
+  ],
+  "version": 3.0,
+  "z_last": false
+}
+== effect: flatten
+$.active = true
+$.items[0].id = 3.0
+$.items[0].price = 125.0
+$.items[0].title = "PLUM"
+$.items[1].id = 2.0
+$.items[1].price = -7.0
+$.items[1].title = "PEAR"
+$.items[2].dims[0] = 5.0
+$.items[2].dims[1] = 4.0
+$.items[2].dims[2] = 3.0
+$.items[2].id = 1.0
+$.items[2].price = 12.0
+$.items[2].title = "APPLE"
+$.name = "PC-DEMO"
+$.owner.contact.email = "DEV@EXAMPLE.ORG"
+$.owner.login = "DEV"
+$.ratio = 0.75
+$.special = "Q\"UOTE BACK\\SLASH 100% BANG! A^B A&B <X|Y> TAB\tEND AB"
+$.tags[0] = "JSON"
+$.tags[1] = "PASCAL"
+$.tags[2] = "BATCH"
+$.version = 3.0
+$.z_last = false
+== done

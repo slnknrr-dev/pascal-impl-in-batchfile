@@ -1,0 +1,19 @@
+{
+  "name": "pc-demo",
+  "version": 3,
+  "active": true,
+  "ratio": 0.75,
+  "tags": ["batch", "Pascal", "json"],
+  "owner": {
+    "login": "dev",
+    "contact": { "email": "dev@example.org", "phone": null }
+  },
+  "items": [
+    { "id": 1, "title": "apple", "price": 12, "dims": [3, 4, 5] },
+    { "id": 2, "title": "pear", "price": -7, "note": null },
+    { "id": 3, "title": "plum", "price": 1.25e2, "dims": [] }
+  ],
+  "special": "q\"uote back\\slash 100% bang! a^b a&b <x|y> tab\tend AB",
+  "empty": {},
+  "z_last": false
+}

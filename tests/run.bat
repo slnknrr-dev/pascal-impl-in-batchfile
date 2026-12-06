@@ -25,6 +25,7 @@ if exist "%T%%N%.tok" (
   call :verdict "%N% (tokens)"
 )
 if exist "%T%%N%.out" (
+  pushd "%T%"
   cmd /d /c ""%PC%" "%T%%N%.pas" "%WORK%\%N%.bat"" > "%WORK%\%N%.out.txt" 2>&1
   if not errorlevel 1 (
     if exist "%T%%N%.in" (
@@ -33,6 +34,7 @@ if exist "%T%%N%.out" (
       cmd /d /c ""%WORK%\%N%.bat"" < nul > "%WORK%\%N%.out.txt" 2>&1
     )
   )
+  popd
   "%FC%" "%T%%N%.out" "%WORK%\%N%.out.txt" > "%WORK%\%N%.diff" 2>&1
   call :verdict "%N%"
 )
