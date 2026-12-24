@@ -1,7 +1,8 @@
 # Batch Programming CV
 
 What the author of `pascal-impl-in-batchfile` can do, with evidence from the
-project.
+project. The Pascal side of the same work is described in
+[PASCAL_CV.md](PASCAL_CV.md).
 
 The project is a Pascal compiler written as one 7,300-line batch file. It
 compiles ISO 7185 and Turbo Pascal (including units and 5.5 objects) into

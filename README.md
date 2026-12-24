@@ -62,6 +62,8 @@ examples\hl.bat examples\hl.pas
 
 - **[BATCHFILE_CV.md](BATCHFILE_CV.md):** the batch programming and compiler
   skills this project demonstrates, with references to the code.
+- **[PASCAL_CV.md](PASCAL_CV.md):** the Pascal side: the supported subset and
+  its exact semantics, the programs written in it, and `examples/hl.pas`.
 
 ## What works
 
