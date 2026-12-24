@@ -29,9 +29,18 @@ Real programs work too: the test suite includes a PL/0 compiler, a JSON, YAML
 and TOML toolkit, and a PNG decoder, effects processor and encoder, all written
 in ordinary Pascal and run as batch files.
 
+For a quick demonstration, `examples\hl.pas` is a Pascal syntax highlighter
+written in Pascal. Compiled to `hl.bat`, it prints Pascal source in color in
+the console, its own source included:
+
+```bat
+pc.bat examples\hl.pas
+examples\hl.bat examples\hl.pas
+```
+
 ## Documentation
 
-- **Course:** thirteen lessons that show, construct by construct, the batch
+- **Course:** fourteen lessons that show, construct by construct, the batch
   code the compiler emits and why it has that shape.
 
   | # | Lesson |
@@ -49,6 +58,7 @@ in ordinary Pascal and run as batch files.
   | 10 | [I/O · Files](PASCAL_10_IO_FILES_BATCHFILE_LESSON.md): stdin, text and binary files |
   | 11 | [Modules · Objects](PASCAL_11_MODULES_OBJECTS_BATCHFILE_LESSON.md): units and virtual methods |
   | 12 | [Capstone · PNG effects](PASCAL_12_CAPSTONE_PNGFX_BATCHFILE_LESSON.md) |
+  | 13 | [Capstone · Highlighter](PASCAL_13_CAPSTONE_HIGHLIGHT_BATCHFILE_LESSON.md): a Pascal lexer with colored output |
 
 - **[BATCHFILE_CV.md](BATCHFILE_CV.md):** the batch programming and compiler
   skills this project demonstrates, with references to the code.
@@ -157,7 +167,8 @@ in detail.
 - Variant records do not overlay: each variant has its own fields.
 - Recursion that goes through a routine of another nesting level still uses
   `call` and is limited to about 200 levels by `cmd`.
-- On the console, an empty input line counts as end of input for `eof`.
+- On standard input (console, pipe or redirected file), an empty line counts
+  as end of input for `eof`. Text files opened with `assign` are not affected.
 - Delphi classes, interfaces and generics are not supported. `mem`, `port`,
   `inline`, `@` and absolute addresses report a clear error.
 - **Batch is slow.**

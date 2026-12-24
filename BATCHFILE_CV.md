@@ -73,6 +73,10 @@ bugs between them:
   encoder with Adler-32 ([lesson 12](PASCAL_12_CAPSTONE_PNGFX_BATCHFILE_LESSON.md)).
 - `c_pl0.pas`: a PL/0 compiler and interpreter in the style of Wirth.
 
+Outside the suite, `examples/hl.pas` is a Pascal syntax highlighter written in
+Pascal. It colors Pascal source in the console through `Crt` and ANSI escape
+sequences ([lesson 13](PASCAL_13_CAPSTONE_HIGHLIGHT_BATCHFILE_LESSON.md)).
+
 ## Performance engineering
 
 - Measured the costs before designing: a command inside a block 10–110 µs, a

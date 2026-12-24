@@ -149,4 +149,4 @@ ordinary style of the language find the gaps that small feature tests miss.
    estimate the share of the run time spent in `call`.
 
 Previous: [11 · Objects](PASCAL_11_MODULES_OBJECTS_BATCHFILE_LESSON.md) ·
-Back to the start: [00 · Hello](PASCAL_00_BASICS_HELLO_BATCHFILE_LESSON.md)
+Next: [13 · Highlighter](PASCAL_13_CAPSTONE_HIGHLIGHT_BATCHFILE_LESSON.md)

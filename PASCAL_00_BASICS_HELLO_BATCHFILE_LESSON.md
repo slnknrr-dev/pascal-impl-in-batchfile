@@ -23,6 +23,7 @@ programs, not written by hand), and explains why the code has that shape.
 | 10 | [I/O · Files](PASCAL_10_IO_FILES_BATCHFILE_LESSON.md) |
 | 11 | [Modules · Objects](PASCAL_11_MODULES_OBJECTS_BATCHFILE_LESSON.md) |
 | 12 | [Capstone · PNG effects](PASCAL_12_CAPSTONE_PNGFX_BATCHFILE_LESSON.md) |
+| 13 | [Capstone · Highlighter](PASCAL_13_CAPSTONE_HIGHLIGHT_BATCHFILE_LESSON.md) |
 
 You need Windows with a stock `cmd.exe`. Nothing else: no PowerShell, no
 .NET, no scripting hosts.
