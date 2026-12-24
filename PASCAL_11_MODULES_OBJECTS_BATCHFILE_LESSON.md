@@ -72,7 +72,7 @@ program's declarations:
   `__init<unit>` that runs at the start of the main program;
 - nested `uses` are loaded first, and every unit only once.
 
-Two bugs found while building this course show where splicing gets subtle:
+Two bugs fixed late in the project show where splicing gets subtle:
 
 - A program routine named like a private routine of the unit used to merge
   with it, producing two `:P27` labels. A routine symbol is now reused only
