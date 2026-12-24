@@ -66,7 +66,7 @@ is why they found ten compiler bugs between them
 - `pngfx.pas`: PNG chunks with CRC-32, zlib inflate with canonical Huffman
   decoding, scanline filters, image effects and a PNG encoder.
 - `c_pl0.pas`: a PL/0 compiler and interpreter in the style of Wirth.
-- 59 short "snippets in the wild" (`tests/c_*.pas`): classic textbook programs
+- 59 short programs (`tests/c_*.pas`) in the style of textbook exercises
   such as queens, Hanoi, quicksort, a bank account and a BST.
 
 ## `examples/hl.pas`: a syntax highlighter

@@ -9,6 +9,9 @@ and the programs it generates use only `cmd.exe` and utilities that ship with
 Windows: `findstr`, `find`, `certutil` (binary files) and `forfiles` (control
 characters).
 
+Tested on Windows 11. Colors from `Crt` (ANSI escape sequences) need Windows 10
+or later.
+
 ## Quick start
 
 ```bat
@@ -171,6 +174,8 @@ in detail.
   `call` and is limited to about 200 levels by `cmd`.
 - On standard input (console, pipe or redirected file), an empty line counts
   as end of input for `eof`. Text files opened with `assign` are not affected.
+- A constant expression cannot concatenate strings: `const S = 'a' + 'b';`
+  stops with `constant expression expected`.
 - Delphi classes, interfaces and generics are not supported. `mem`, `port`,
   `inline`, `@` and absolute addresses report a clear error.
 - **Batch is slow.**
@@ -180,21 +185,28 @@ in detail.
     heap cell is an environment variable. `pngfx.pas` with its unit (about
     1,300 lines) takes 20–80 minutes to compile and several minutes per
     image to run.
+  - Each `textcolor` or `textbackground` call starts a child `cmd` process,
+    so set a color only when it changes.
 
 ## Tests
 
 ```bat
-tests\run.bat          &rem all tests
-tests\run.bat procs    &rem one test
-tests\runc.bat         &rem only the snippet corpus (tests\c_*.pas)
+tests\run.bat hello    &rem one test, a few seconds: start here
+tests\run.bat procs    &rem another single test
+tests\runc.bat         &rem only the short programs (tests\c_*.pas)
+tests\run.bat          &rem all tests: several hours
 ```
+
+The full suite takes several hours, mostly in the large programs listed
+below (`pngfx` alone can take more than an hour on a loaded machine).
 
 Each `tests\<name>.pas` has an expected output `<name>.out` (and optional
 standard input `<name>.in`); `<name>.tok` files check the lexer. Test
-programs run with `tests` as the current folder. The suite has 96 programs
-with expected output (plus the units they use), including 59 short "snippets
-in the wild" (`c_*.pas`) that measure how much ordinary Pascal code compiles
-unchanged.
+programs run with `tests` as the current folder. The suite has 97 programs
+with expected output (plus the units they use), including 59 short programs in
+the style of textbook exercises (`c_*.pas`) that measure how much ordinary
+Pascal code compiles unchanged. `lfunit` keeps its unit and data file with LF
+line ends to check that Unix line ends are read correctly.
 
 Larger programs in the suite:
 
@@ -215,8 +227,6 @@ Larger programs in the suite:
     blocks, Adler-32, CRC-32), then decodes them again to check them.
 - `objects.pas`, `units.pas`, `unitobj.pas`: objects, units, and objects
   declared in a unit.
-
-The full suite takes several hours, mostly in the large programs.
 
 ## License
 

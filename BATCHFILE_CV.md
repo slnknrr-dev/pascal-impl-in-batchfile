@@ -6,7 +6,7 @@ project. The Pascal side of the same work is described in
 
 The project is a Pascal compiler written as one 7,300-line batch file. It
 compiles ISO 7185 and Turbo Pascal (including units and 5.5 objects) into
-standalone `.bat` programs that run on a stock `cmd.exe`. The suite has 96
+standalone `.bat` programs that run on a stock `cmd.exe`. The suite has 97
 Pascal test programs, among them a JSON/YAML/TOML toolkit and a PNG decoder and
 encoder. It uses no PowerShell, .NET, VBScript, JScript or downloaded tools.
 
@@ -21,8 +21,8 @@ encoder. It uses no PowerShell, .NET, VBScript, JScript or downloaded tools.
   integers, a heap made of environment variables, byte-exact binary I/O,
   stream decoding.
 - Performance work driven by measurement rather than guesses.
-- Disciplined testing and version control: regression tests for every bug,
-  focused commits, bisecting, A/B measurements.
+- Disciplined testing and version control: a regression test for every bug
+  that a test can reproduce, focused commits, bisecting, A/B measurements.
 
 ## cmd.exe internals
 
@@ -92,13 +92,14 @@ sequences ([lesson 13](PASCAL_13_CAPSTONE_HIGHLIGHT_BATCHFILE_LESSON.md)).
 
 ## Engineering practice
 
-- **Regression tests for every defect.** The suite runs each program against a
-  stored expected output and standard input. 96 programs, including 59 short
-  "snippets in the wild" used to measure how much ordinary Pascal compiles.
+- **Regression tests.** The suite runs each program against a stored expected
+  output and standard input: 97 programs, including 59 short programs in the
+  style of textbook exercises, used to measure how much ordinary Pascal
+  compiles. Every bug that a test can reproduce has one.
 - **Bisecting.** Found the 64-declarations limit by halving `toml.pas` until
   only the count of declarations remained as the difference.
-- **Readable history.** Each fix lands together with its regression test, in
-  a commit whose message explains the cause.
+- **Readable history.** A fix lands together with its regression test, in a
+  commit whose message explains the cause.
 - **A design and failure log.** Every bug, wrong assumption and measurement is
   written down, including the author's own mistakes.
 - **Honest documentation.** Limits are listed next to features, and the course

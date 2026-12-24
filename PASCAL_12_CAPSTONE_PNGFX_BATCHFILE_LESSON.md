@@ -119,8 +119,9 @@ not the compiler.
 ## What the stress test found
 
 Writing `json`, `yaml`, `toml` and `pngfx` as tests, and then the examples of
-this course, uncovered ten compiler bugs, each now covered by its own
-regression test:
+this course, uncovered ten compiler bugs. Nine of them now have a regression
+test. The sixth, a race between compiles started in the same second, depends
+on timing, so no test reproduces it reliably:
 
 1. Units and text files with LF-only line ends were read as one line.
 2. Negating real zero produced `-0:0`, so `frac(2.0) = 0` was false.

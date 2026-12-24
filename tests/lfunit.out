@@ -1,0 +1,6 @@
+lfu ready
+hello, LF
+42
+1: [first line]
+2: []
+3: [third line, after an empty one]

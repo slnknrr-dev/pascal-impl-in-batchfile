@@ -6,3 +6,5 @@
 *.in text eol=crlf
 *.png binary
 tests/stdinlf.in text eol=lf
+tests/lfu.pas text eol=lf
+tests/lfdata.txt text eol=lf

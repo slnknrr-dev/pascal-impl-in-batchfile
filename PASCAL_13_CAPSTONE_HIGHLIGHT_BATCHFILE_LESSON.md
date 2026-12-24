@@ -203,7 +203,7 @@ itself it needs 474 seconds against 466.
 |------|------|
 | Compiling `hl.pas` | 1.5–2.5 minutes |
 | Highlighting the 7-line demo | 8–15 seconds |
-| Highlighting `hl.pas` itself (304 lines), `-plain` | about 8 minutes |
+| Highlighting `hl.pas` itself (about 300 lines), `-plain` | about 8 minutes |
 | Highlighting `hl.pas` itself, in color | about 8 minutes |
 
 With the escape sequences removed, the colored output of `hl.pas` is
