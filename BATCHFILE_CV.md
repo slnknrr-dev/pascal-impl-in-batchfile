@@ -21,7 +21,7 @@ encoder. It uses no PowerShell, .NET, VBScript, JScript or downloaded tools.
   stream decoding.
 - Performance work driven by measurement rather than guesses.
 - Disciplined testing and version control: regression tests for every bug,
-  small commits, bisecting, A/B measurements.
+  focused commits, bisecting, A/B measurements.
 
 ## cmd.exe internals
 
@@ -92,8 +92,8 @@ bugs between them:
   "snippets in the wild" used to measure how much ordinary Pascal compiles.
 - **Bisecting.** Found the 64-declarations limit by halving `toml.pas` until
   only the count of declarations remained as the difference.
-- **Small commits.** Each fix and its test are separate commits with messages
-  that explain the cause (more than 150 commits).
+- **Readable history.** Each fix lands together with its regression test, in
+  a commit whose message explains the cause.
 - **A design and failure log.** Every bug, wrong assumption and measurement is
   written down, including the author's own mistakes.
 - **Honest documentation.** Limits are listed next to features, and the course
